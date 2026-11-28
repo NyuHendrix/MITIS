@@ -22,6 +22,7 @@ const limiter = rateLimit({
 });
 app.use(limiter);
 
+app.use('/api/v1', routes);
 app.use('/api', routes);
 app.use(errorHandler);
 

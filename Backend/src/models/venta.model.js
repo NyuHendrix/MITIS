@@ -5,7 +5,8 @@ const ventaModel = {
     const { desde, hasta, productoId } = filtros;
     let sql = `SELECT v.*, p.nombre AS producto_nombre
                FROM ventas v
-               LEFT JOIN productos p ON p.id = v.producto_id
+               LEFT JOIN productos p
+                 ON p.id = v.producto_id AND p.organizacion_id = v.organizacion_id
                WHERE v.organizacion_id = $1`;
     const params = [organizacionId];
     let idx = 2;
