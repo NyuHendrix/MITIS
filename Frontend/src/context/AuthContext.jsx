@@ -11,6 +11,23 @@ import { setSessionExpiredHandler } from '../api/httpClient.js';
 
 export const AuthContext = createContext(null);
 
+function getResponseBody(response) {
+  const body = response?.data ?? response;
+  if (!body || typeof body !== 'object') {
+    throw new Error('El backend devolvió una respuesta de autenticación inválida.');
+  }
+  return body;
+}
+
+function getResponseUser(response) {
+  const body = getResponseBody(response);
+  const user = body.user ?? body.usuario ?? body;
+  if (!user || typeof user !== 'object') {
+    throw new Error('El backend no devolvió un usuario válido.');
+  }
+  return user;
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => session.getUser());
   const [booting, setBooting] = useState(true);
@@ -34,17 +51,25 @@ export function AuthProvider({ children }) {
       return;
     }
     authApi.me()
-      .then((res) => { setUser(res.data); session.setUser(res.data); })
-      .catch(() => session.clear())
+      .then((response) => {
+        const currentUser = getResponseUser(response);
+        setUser(currentUser);
+        session.setUser(currentUser);
+      })
+      .catch(() => { session.clear(); setUser(null); })
       .finally(() => setBooting(false));
   }, []);
 
   const login = useCallback(async (email, password) => {
-    const res = await authApi.login({ email, password });
-    session.setToken(res.data.token);
-    session.setUser(res.data.user);
-    setUser(res.data.user);
-    return res.data.user;
+    const body = getResponseBody(await authApi.login({ email, password }));
+    const currentUser = getResponseUser(body);
+    if (typeof body.token !== 'string' || !body.token) {
+      throw new Error('El backend no devolvió un token válido.');
+    }
+    session.setToken(body.token);
+    session.setUser(currentUser);
+    setUser(currentUser);
+    return currentUser;
   }, []);
 
   const logout = useCallback(async () => {

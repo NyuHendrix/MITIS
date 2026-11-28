@@ -11,6 +11,7 @@ const auditoriaRoutes = require('./auditoria.routes');
 router.use('/auth', authRoutes);
 router.use('/ventas', ventasRoutes);
 router.use('/productos', productosRoutes);
+router.use('/products', productosRoutes);
 router.use('/consultas', consultasRoutes);
 router.use('/consentimientos', consentimientosRoutes);
 router.use('/auditoria', auditoriaRoutes);

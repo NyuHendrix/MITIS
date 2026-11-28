@@ -1,0 +1,101 @@
+const express = require('express');
+const Joi = require('joi');
+const db = require('../config/db');
+const ventaModel = require('../models/venta.model');
+const verifyJWT = require('../middlewares/verifyJWT');
+const rbac = require('../middlewares/rbac');
+const validate = require('../middlewares/validate');
+
+const router = express.Router();
+const readRoles = ['admin', 'analista', 'vendedor'];
+const uuidSchema = Joi.string().guid().required();
+const dateSchema = Joi.date().iso();
+
+const saleSchema = Joi.object({
+  producto_id: Joi.string().guid().required(),
+  fecha: dateSchema,
+  cantidad: Joi.number().integer().min(1).required(),
+  precio_total: Joi.number().min(0).precision(2).required(),
+  origen: Joi.string().valid('csv', 'manual', 'api').required(),
+});
+
+function validateId(req, res, next) {
+  const { error } = uuidSchema.validate(req.params.id);
+  if (error) {
+    return res.status(400).json({ mensaje: 'El identificador de la venta no es válido.' });
+  }
+  return next();
+}
+
+router.get('/', verifyJWT, rbac(...readRoles), async (req, res) => {
+  const filtersSchema = Joi.object({
+    desde: dateSchema,
+    hasta: dateSchema,
+    producto_id: Joi.string().guid(),
+  }).unknown(false);
+  const { error, value } = filtersSchema.validate(req.query);
+  if (error) {
+    return res.status(400).json({ mensaje: 'Los filtros de búsqueda no son válidos.' });
+  }
+
+  const desde = value.desde?.toISOString().slice(0, 10);
+  const hasta = value.hasta?.toISOString().slice(0, 10);
+  if (desde && hasta && desde > hasta) {
+    return res.status(400).json({ mensaje: 'El rango de fechas no es válido.' });
+  }
+
+  const rows = await ventaModel.listarPorOrganizacion(req.usuario.organizacion_id, {
+    desde,
+    hasta,
+    productoId: value.producto_id,
+  });
+  return res.json(rows);
+});
+
+router.get('/:id', verifyJWT, rbac(...readRoles), validateId, async (req, res) => {
+  const { rows } = await db.query(
+    `SELECT v.*, p.nombre AS producto_nombre
+     FROM ventas v
+     LEFT JOIN productos p
+       ON p.id = v.producto_id AND p.organizacion_id = v.organizacion_id
+     WHERE v.organizacion_id = $1 AND v.id = $2`,
+    [req.usuario.organizacion_id, req.params.id]
+  );
+  if (!rows[0]) {
+    return res.status(404).json({ mensaje: 'Venta no encontrada.' });
+  }
+  return res.json(rows[0]);
+});
+
+router.post(
+  '/',
+  verifyJWT,
+  rbac('admin', 'vendedor'),
+  validate(saleSchema),
+  async (req, res) => {
+    const { producto_id, fecha = null, cantidad, precio_total, origen } = req.body;
+    const { rows } = await db.query(
+      `INSERT INTO ventas (organizacion_id, producto_id, usuario_id, fecha, cantidad, precio_total, origen)
+       SELECT $1, p.id, $3, COALESCE($4::date, CURRENT_DATE), $5, $6, $7
+       FROM productos p
+       WHERE p.id = $2 AND p.organizacion_id = $1
+       RETURNING *`,
+      [
+        req.usuario.organizacion_id,
+        producto_id,
+        req.usuario.id,
+        fecha,
+        cantidad,
+        precio_total,
+        origen,
+      ]
+    );
+
+    if (!rows[0]) {
+      return res.status(404).json({ mensaje: 'Producto no encontrado.' });
+    }
+    return res.status(201).json(rows[0]);
+  }
+);
+
+module.exports = router;
