@@ -1,0 +1,487 @@
+# Documentación de la API
+
+Base URL: `http://localhost:3000/api/v1`  
+Autenticación: Bearer JWT en header `Authorization`.  
+Formato de intercambio: `application/json`.  
+Multi-tenant: el `organizacion_id` se obtiene del token; no se envía en el body salvo indicación expresa.
+
+---
+
+## Convenciones comunes
+
+| Estado | Significado |
+|--------|-------------|
+| `200 OK` | Solicitud exitosa. |
+| `201 Created` | Recurso creado exitosamente. |
+| `400 Bad Request` | Datos de entrada inválidos. |
+| `401 Unauthorized` | Token ausente, inválido o expirado. |
+| `403 Forbidden` | Rol sin permisos para la operación. |
+| `404 Not Found` | Recurso no existe en el tenant actual. |
+| `500 Internal Server Error` | Error interno del servidor. |
+
+Respuesta de error estándar:
+
+```json
+{
+  "mensaje": "Descripción del error",
+  "detalle": "Información adicional cuando aplica"
+}
+```
+
+---
+
+## 1. Autenticación
+
+### `POST /auth/login`
+
+Inicia sesión y devuelve un token JWT.
+
+**Body:**
+
+```json
+{
+  "email": "usuario@empresa.com",
+  "password": "contraseñaSegura123"
+}
+```
+
+**Respuesta `200 OK`:**
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "usuario": {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "email": "usuario@empresa.com",
+    "rol": "admin",
+    "organizacion_id": "org-uuid-1234"
+  }
+}
+```
+
+**Roles:** Público.
+
+#### Ejemplo curl
+
+```bash
+curl -X POST http://localhost:3000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"usuario@empresa.com","password":"contraseñaSegura123"}'
+```
+
+---
+
+## 2. Productos
+
+### `GET /productos`
+
+Lista los productos de la organización.
+
+**Headers:** `Authorization: Bearer <token>`
+
+**Query opcional:** `?nombre=busqueda`
+
+**Respuesta `200 OK`:**
+
+```json
+[
+  {
+    "id": "prod-uuid-001",
+    "nombre": "Laptop Pro",
+    "precio_unitario": 1200.00,
+    "costo_unitario": 900.00,
+    "organizacion_id": "org-uuid-1234",
+    "creado_en": "2026-01-10T08:30:00Z",
+    "actualizado_en": "2026-01-10T08:30:00Z"
+  }
+]
+```
+
+**Roles:** `admin`, `analista`, `vendedor`.
+
+#### Ejemplo curl
+
+```bash
+curl http://localhost:3000/api/v1/productos \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+---
+
+### `GET /productos/:id`
+
+Obtiene un producto por ID dentro del tenant.
+
+**Respuesta `200 OK`:**
+
+```json
+{
+  "id": "prod-uuid-001",
+  "nombre": "Laptop Pro",
+  "precio_unitario": 1200.00,
+  "costo_unitario": 900.00,
+  "organizacion_id": "org-uuid-1234",
+  "creado_en": "2026-01-10T08:30:00Z",
+  "actualizado_en": "2026-01-10T08:30:00Z"
+}
+```
+
+**Roles:** `admin`, `analista`, `vendedor`.
+
+#### Ejemplo curl
+
+```bash
+curl http://localhost:3000/api/v1/productos/prod-uuid-001 \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+---
+
+### `POST /productos`
+
+Crea un nuevo producto.
+
+**Body:**
+
+```json
+{
+  "nombre": "Monitor 27\"",
+  "precio_unitario": 350.00,
+  "costo_unitario": 250.00
+}
+```
+
+**Respuesta `201 Created`:**
+
+```json
+{
+  "id": "prod-uuid-002",
+  "nombre": "Monitor 27\"",
+  "precio_unitario": 350.00,
+  "costo_unitario": 250.00,
+  "organizacion_id": "org-uuid-1234",
+  "creado_en": "2026-11-27T10:00:00Z",
+  "actualizado_en": "2026-11-27T10:00:00Z"
+}
+```
+
+**Roles:** `admin`.
+
+#### Ejemplo curl
+
+```bash
+curl -X POST http://localhost:3000/api/v1/productos \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"nombre":"Monitor 27\"","precio_unitario":350,"costo_unitario":250}'
+```
+
+---
+
+### `PUT /productos/:id`
+
+Actualiza un producto existente.
+
+**Body:**
+
+```json
+{
+  "nombre": "Monitor 27\" Full HD",
+  "precio_unitario": 375.00
+}
+```
+
+**Respuesta `200 OK`:** devuelve el producto actualizado.
+
+**Roles:** `admin`.
+
+#### Ejemplo curl
+
+```bash
+curl -X PUT http://localhost:3000/api/v1/productos/prod-uuid-002 \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"nombre":"Monitor 27\" Full HD","precio_unitario":375}'
+```
+
+---
+
+### `DELETE /productos/:id`
+
+Elimina un producto del tenant.
+
+**Respuesta `204 No Content`** (sin body).
+
+**Roles:** `admin`.
+
+#### Ejemplo curl
+
+```bash
+curl -X DELETE http://localhost:3000/api/v1/productos/prod-uuid-002 \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+---
+
+## 3. Ventas
+
+### `GET /ventas`
+
+Lista las ventas de la organización con filtros opcionales.
+
+**Query opcional:**
+
+| Parámetro | Tipo   | Descripción |
+|-----------|--------|-------------|
+| `desde`   | date   | Fecha inicial (YYYY-MM-DD). |
+| `hasta`   | date   | Fecha final (YYYY-MM-DD). |
+| `producto_id` | uuid | Filtrar por producto. |
+
+**Respuesta `200 OK`:**
+
+```json
+[
+  {
+    "id": "venta-uuid-001",
+    "producto_id": "prod-uuid-001",
+    "producto_nombre": "Laptop Pro",
+    "usuario_id": "user-uuid-001",
+    "fecha": "2026-11-20",
+    "cantidad": 2,
+    "precio_total": 2400.00,
+    "origen": "manual",
+    "organizacion_id": "org-uuid-1234",
+    "creado_en": "2026-11-20T14:00:00Z"
+  }
+]
+```
+
+**Roles:** `admin`, `analista`, `vendedor`.
+
+#### Ejemplo curl
+
+```bash
+curl "http://localhost:3000/api/v1/ventas?desde=2026-11-01&hasta=2026-11-30" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+
+### `POST /ventas`
+
+Registra una nueva venta.
+
+**Body:**
+
+```json
+{
+  "producto_id": "prod-uuid-001",
+  "fecha": "2026-11-27",
+  "cantidad": 3,
+  "precio_total": 3600.00,
+  "origen": "manual"
+}
+```
+
+**Respuesta `201 Created`:**
+
+```json
+{
+  "id": "venta-uuid-002",
+  "producto_id": "prod-uuid-001",
+  "usuario_id": "user-uuid-001",
+  "fecha": "2026-11-27",
+  "cantidad": 3,
+  "precio_total": 3600.00,
+  "origen": "manual",
+  "organizacion_id": "org-uuid-1234",
+  "creado_en": "2026-11-27T10:15:00Z"
+}
+```
+
+**Roles:** `admin`, `vendedor`.
+
+#### Ejemplo curl
+
+```bash
+curl -X POST http://localhost:3000/api/v1/ventas \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"producto_id":"prod-uuid-001","fecha":"2026-11-27","cantidad":3,"precio_total":3600,"origen":"manual"}'
+```
+
+---
+
+### `GET /ventas/:id`
+
+Obtiene el detalle de una venta.
+
+**Respuesta `200 OK`:** objeto venta.
+
+**Roles:** `admin`, `analista`, `vendedor`.
+
+#### Ejemplo curl
+
+```bash
+curl http://localhost:3000/api/v1/ventas/venta-uuid-002 \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+---
+
+## 4. Consultas al asistente (Breidy)
+
+### `POST /consultas`
+
+Envía una pregunta al asistente determinista y devuelve la respuesta procesada sobre los datos del tenant.
+
+**Body:**
+
+```json
+{
+  "pregunta": "¿Cuál fue el producto más vendido en noviembre?"
+}
+```
+
+**Respuesta `200 OK`:**
+
+```json
+{
+  "respuesta": "El producto más vendido en noviembre fue Laptop Pro con 15 unidades.",
+  "fuente": "ventas",
+  "confianza": "alta"
+}
+```
+
+**Roles:** `admin`, `analista`.
+
+#### Ejemplo curl
+
+```bash
+curl -X POST http://localhost:3000/api/v1/consultas \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"pregunta":"¿Cuál fue el producto más vendido en noviembre?"}'
+```
+
+---
+
+## 5. Consentimientos (Ley 8968)
+
+### `POST /consentimientos`
+
+Registra el otorgamiento o rechazo de consentimiento informado.
+
+**Body:**
+
+```json
+{
+  "usuario_id": "user-uuid-001",
+  "finalidad": "Análisis de ventas",
+  "version_terminos": "v1.2.0",
+  "otorgado": true
+}
+```
+
+**Respuesta `201 Created`:**
+
+```json
+{
+  "id": "cons-uuid-001",
+  "organizacion_id": "org-uuid-1234",
+  "usuario_id": "user-uuid-001",
+  "finalidad": "Análisis de ventas",
+  "version_terminos": "v1.2.0",
+  "otorgado": true,
+  "fecha_otorgamiento": "2026-11-27T10:30:00Z",
+  "anonimizado": false
+}
+```
+
+**Roles:** `admin`.
+
+#### Ejemplo curl
+
+```bash
+curl -X POST http://localhost:3000/api/v1/consentimientos \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"usuario_id":"user-uuid-001","finalidad":"Análisis de ventas","version_terminos":"v1.2.0","otorgado":true}'
+```
+
+---
+
+### `POST /consentimientos/:id/revocar`
+
+Revoca un consentimiento previamente otorgado.
+
+**Respuesta `200 OK`:**
+
+```json
+{
+  "id": "cons-uuid-001",
+  "otorgado": false,
+  "fecha_revocacion": "2026-11-27T11:00:00Z"
+}
+```
+
+**Roles:** `admin`.
+
+#### Ejemplo curl
+
+```bash
+curl -X POST http://localhost:3000/api/v1/consentimientos/cons-uuid-001/revocar \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+---
+
+## 6. Auditoría
+
+### `GET /auditoria`
+
+Consulta el registro de auditoría de la organización.
+
+**Query opcional:**
+
+| Parámetro | Tipo   | Descripción |
+|-----------|--------|-------------|
+| `accion`  | string | Ej: `CREATE`, `READ`, `UPDATE`, `DELETE`. |
+| `entidad` | string | Ej: `ventas`, `productos`, `consentimientos`. |
+| `desde`   | date   | Fecha inicial. |
+| `hasta`   | date   | Fecha final. |
+
+**Respuesta `200 OK`:**
+
+```json
+[
+  {
+    "id": "aud-uuid-001",
+    "organizacion_id": "org-uuid-1234",
+    "usuario_id": "user-uuid-001",
+    "accion": "CREATE",
+    "entidad": "ventas",
+    "entidad_id": "venta-uuid-002",
+    "detalle": { "cantidad": 3, "precio_total": 3600 },
+    "creado_en": "2026-11-27T10:15:00Z"
+  }
+]
+```
+
+**Roles:** `admin`, `analista`.
+
+#### Ejemplo curl
+
+```bash
+curl "http://localhost:3000/api/v1/auditoria?accion=CREATE&entidad=ventas" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+---
+
+## Notas de implementación
+
+- Todos los endpoints protegidos aplican `verifyJWT` y `rbac` según el rol.
+- La validación de entrada se realiza con **Joi** en los middlewares de `validate`.
+- El aislamiento multi-tenant se garantiza mediante **RLS** en PostgreSQL y el uso de `organizacion_id` extraído del JWT.
+- Las operaciones sobre datos personales quedan sujetas al consentimiento registrado bajo la Ley 8968.
+
