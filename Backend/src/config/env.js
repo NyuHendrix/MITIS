@@ -1,0 +1,29 @@
+require('dotenv').config();
+
+const required = ['DATABASE_URL', 'JWT_SECRET'];
+required.forEach((key) => {
+  if (!process.env[key]) {
+    throw new Error(`Falta la variable de entorno obligatoria: ${key}`);
+  }
+});
+
+module.exports = {
+  port: process.env.PORT || 3000,
+  nodeEnv: process.env.NODE_ENV || 'development',
+  databaseUrl: process.env.DATABASE_URL,
+  dbSsl: process.env.DB_SSL === 'true',
+  jwtSecret: process.env.JWT_SECRET,
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
+  aiProvider: process.env.AI_PROVIDER || 'groq',
+  aiApiKey: process.env.AI_API_KEY,
+  aiModel: process.env.AI_MODEL || 'openai/gpt-oss-120b',
+  bccrEmail: process.env.BCCR_EMAIL,
+  bccrToken: process.env.BCCR_TOKEN,
+  haciendaClientId: process.env.HACIENDA_CLIENT_ID,
+  haciendaClientSecret: process.env.HACIENDA_CLIENT_SECRET,
+  haciendaUsuario: process.env.HACIENDA_USUARIO,
+  haciendaClave: process.env.HACIENDA_CLAVE,
+  haciendaEnv: process.env.HACIENDA_ENV || 'sandbox',
+  n8nWebhookUrl: process.env.N8N_WEBHOOK_URL,
+  n8nApiKey: process.env.N8N_API_KEY,
+};

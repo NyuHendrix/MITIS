@@ -1,0 +1,41 @@
+const db = require('../config/db');
+
+const ventaModel = {
+  async listarPorOrganizacion(organizacionId, filtros = {}) {
+    const { desde, hasta, productoId } = filtros;
+    let sql = `SELECT v.*, p.nombre AS producto_nombre
+               FROM ventas v
+               LEFT JOIN productos p ON p.id = v.producto_id
+               WHERE v.organizacion_id = $1`;
+    const params = [organizacionId];
+    let idx = 2;
+
+    if (desde) {
+      sql += ` AND v.fecha >= $${idx++}`;
+      params.push(desde);
+    }
+    if (hasta) {
+      sql += ` AND v.fecha <= $${idx++}`;
+      params.push(hasta);
+    }
+    if (productoId) {
+      sql += ` AND v.producto_id = $${idx++}`;
+      params.push(productoId);
+    }
+    sql += ' ORDER BY v.fecha DESC';
+    const { rows } = await db.query(sql, params);
+    return rows;
+  },
+
+  async crear({ organizacionId, productoId, usuarioId, fecha, cantidad, precioTotal, origen }) {
+    const { rows } = await db.query(
+      `INSERT INTO ventas (organizacion_id, producto_id, usuario_id, fecha, cantidad, precio_total, origen)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING *`,
+      [organizacionId, productoId, usuarioId, fecha, cantidad, precioTotal, origen]
+    );
+    return rows[0];
+  },
+};
+
+module.exports = ventaModel;
