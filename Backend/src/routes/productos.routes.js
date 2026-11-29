@@ -6,7 +6,7 @@ const rbac = require('../middlewares/rbac');
 const validate = require('../middlewares/validate');
 
 const router = express.Router();
-const readRoles = ['admin', 'analista', 'vendedor'];
+const readRoles = ['admin', 'analista', 'vendedor', 'auditor'];
 const uuidSchema = Joi.string().guid().required();
 
 const productSchema = Joi.object({

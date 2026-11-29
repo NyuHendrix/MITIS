@@ -51,6 +51,44 @@ describe('API routes', () => {
     expect(db.query.mock.calls[0][1][0]).toBe(organizationId);
   });
 
+  test('allows the auditor role to use read-only product routes', async () => {
+    db.query.mockResolvedValue({ rows: [] });
+
+    const response = await request(app)
+      .get('/api/v1/productos')
+      .set('Authorization', `Bearer ${makeToken({ rol: 'auditor' })}`);
+
+    expect(response.status).toBe(200);
+  });
+
+  test('stores the effective unit price and known product cost on a sale', async () => {
+    db.query.mockResolvedValue({
+      rows: [{ id: 'sale-id', precio_total: '240.00', precio_unitario: '120.00' }],
+    });
+
+    const response = await request(app)
+      .post('/api/v1/ventas')
+      .set('Authorization', `Bearer ${makeToken()}`)
+      .send({
+        producto_id: productId,
+        cantidad: 2,
+        precio_total: 240,
+        origen: 'manual',
+      });
+
+    expect(response.status).toBe(201);
+    expect(db.query.mock.calls[0][0]).toContain('round($6::numeric / $5, 2), p.costo_unitario');
+    expect(db.query.mock.calls[0][1]).toEqual([
+      organizationId,
+      productId,
+      userId,
+      null,
+      2,
+      240,
+      'manual',
+    ]);
+  });
+
   test('rejects product updates from roles without admin permission', async () => {
     const response = await request(app)
       .patch(`/api/v1/productos/${productId}`)
@@ -80,6 +118,7 @@ describe('API routes', () => {
     expect(response.status).toBe(200);
     expect(response.body.user.email).toBe('admin@example.com');
     expect(response.body.user.password_hash).toBeUndefined();
+    expect(db.query.mock.calls[0][0]).toContain('JOIN roles r ON r.id_rol = u.id_rol');
     expect(jwt.verify(response.body.token, env.jwtSecret).organizacion_id).toBe(organizationId);
   });
 });

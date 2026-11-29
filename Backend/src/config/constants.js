@@ -3,6 +3,7 @@ module.exports = {
     ADMIN: 'admin',
     ANALISTA: 'analista',
     VENDEDOR: 'vendedor',
+    AUDITOR: 'auditor',
   },
   TONO_SERENO: {
     ERROR_GENERICO: 'No fue posible completar la solicitud. Por favor, intente nuevamente.',
