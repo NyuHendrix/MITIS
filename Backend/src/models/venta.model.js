@@ -30,8 +30,14 @@ const ventaModel = {
 
   async crear({ organizacionId, productoId, usuarioId, fecha, cantidad, precioTotal, origen }) {
     const { rows } = await db.query(
-      `INSERT INTO ventas (organizacion_id, producto_id, usuario_id, fecha, cantidad, precio_total, origen)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO ventas (
+         organizacion_id, producto_id, usuario_id, fecha, cantidad,
+         precio_unitario, costo_unitario, precio_total, origen
+       )
+       SELECT $1, p.id, $3, $4, $5, round($6::numeric / $5, 2),
+              p.costo_unitario, $6, $7
+       FROM productos p
+       WHERE p.id = $2 AND p.organizacion_id = $1
        RETURNING *`,
       [organizacionId, productoId, usuarioId, fecha, cantidad, precioTotal, origen]
     );

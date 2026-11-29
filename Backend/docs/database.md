@@ -1,0 +1,352 @@
+# Base de datos MITIS
+
+PostgreSQL es el modelo persistente del sistema. La migración versionada se
+encuentra en [`supabase/migrations`](../../supabase/migrations) y los datos de
+prueba reproducibles en [`supabase/seed.sql`](../../supabase/seed.sql).
+
+## Diagrama entidad-relacion
+
+```mermaid
+erDiagram
+    ORGANIZACIONES ||--o{ USUARIOS : contiene
+    ROLES ||--o{ USUARIOS : asigna
+    AUTH_USERS o|--o| USUARIOS : vincula
+    ORGANIZACIONES ||--o{ PRODUCTOS : cataloga
+    ORGANIZACIONES ||--o{ CARGAS_CSV : recibe
+    USUARIOS o|--o{ CARGAS_CSV : carga
+    ORGANIZACIONES ||--o{ VENTAS : registra
+    CARGAS_CSV o|--o{ VENTAS : importa
+    PRODUCTOS o|--o{ VENTAS : clasifica
+    CANALES o|--o{ VENTAS : identifica
+    USUARIOS o|--o{ VENTAS : registra
+    AGENTES ||--o{ BITACORA_AGENTE : ejecuta
+    USUARIOS o|--o{ BITACORA_AGENTE : solicita
+    ORGANIZACIONES ||--o{ BITACORA_AGENTE : aísla
+    ORGANIZACIONES ||--o{ BITACORA_INTEGRACION : aísla
+    USUARIOS ||--o{ CONSENTIMIENTOS : otorga
+    ORGANIZACIONES ||--o{ CONSENTIMIENTOS : aísla
+    USUARIOS ||--o{ SOLICITUDES_ELIMINACION : solicita
+    USUARIOS ||--o{ REPORTES_GENERADOS : genera
+    ORGANIZACIONES ||--o{ REPORTES_GENERADOS : aísla
+    ORGANIZACIONES ||--o{ AUDITORIA : conserva
+    USUARIOS o|--o{ AUDITORIA : origina
+
+    ORGANIZACIONES {
+        uuid id PK
+        text nombre
+        text identificacion_legal UK
+        varchar auth0_org_id UK
+        timestamptz creado_en
+        timestamptz actualizado_en
+    }
+    ROLES {
+        smallint id_rol PK
+        text codigo UK
+        text nombre UK
+        text descripcion
+    }
+    USUARIOS {
+        uuid id PK
+        uuid organizacion_id FK
+        smallint id_rol FK
+        uuid auth_user_id FK_UK
+        text email UK
+        text password_hash
+        boolean activo
+        timestamptz creado_en
+        timestamptz actualizado_en
+    }
+    PRODUCTOS {
+        uuid id PK
+        uuid organizacion_id FK
+        text nombre
+        text categoria
+        numeric precio_unitario
+        numeric costo_unitario
+        timestamptz creado_en
+        timestamptz actualizado_en
+    }
+    CARGAS_CSV {
+        uuid id PK
+        uuid organizacion_id FK
+        uuid usuario_id FK
+        varchar archivo
+        integer filas_validas
+        varchar estado
+        jsonb errores
+        timestamptz creado_en
+        timestamptz actualizado_en
+    }
+    VENTAS {
+        uuid id PK
+        uuid organizacion_id FK
+        uuid carga_id FK
+        uuid producto_id FK
+        smallint canal_id FK
+        uuid usuario_id FK
+        date fecha
+        integer cantidad
+        numeric precio_unitario
+        numeric costo_unitario
+        numeric precio_total
+        text origen
+        timestamptz creado_en
+    }
+    CANALES {
+        smallint id_canal PK
+        text codigo UK
+        text nombre UK
+    }
+    AGENTES {
+        smallint id_agente PK
+        text codigo UK
+        text nombre UK
+        text proposito
+        text proveedor_ia
+        boolean activo
+    }
+    BITACORA_AGENTE {
+        uuid id PK
+        uuid organizacion_id FK
+        smallint id_agente FK
+        uuid usuario_id FK
+        text entrada_resumen
+        text salida_resumen
+        text resultado
+        integer duracion_ms
+        timestamptz fecha
+    }
+    BITACORA_INTEGRACION {
+        uuid id PK
+        uuid organizacion_id FK
+        varchar fuente
+        text resultado
+        integer duracion_ms
+        jsonb detalle
+        timestamptz fecha
+    }
+    CONSENTIMIENTOS {
+        uuid id PK
+        uuid organizacion_id FK
+        uuid usuario_id FK
+        text finalidad
+        text tipo
+        boolean otorgado
+        timestamptz fecha_otorgamiento
+        timestamptz fecha_revocacion
+        varchar version_terminos
+        boolean anonimizado
+        timestamptz creado_en
+    }
+    SOLICITUDES_ELIMINACION {
+        uuid id PK
+        uuid organizacion_id FK
+        uuid usuario_id FK
+        varchar estado
+        timestamptz fecha_solicitud
+        timestamptz fecha_resuelta
+        uuid resuelta_por FK
+        text notas_resolucion
+    }
+    REPORTES_GENERADOS {
+        uuid id PK
+        uuid organizacion_id FK
+        uuid usuario_id FK
+        text consulta
+        text url_almacenamiento
+        timestamptz creado_en
+        timestamptz fecha_expiracion
+    }
+    AUDITORIA {
+        uuid id PK
+        uuid organizacion_id FK
+        uuid usuario_id FK
+        text accion
+        text entidad
+        uuid entidad_id
+        jsonb detalle
+        timestamptz creado_en
+    }
+    AUTH_USERS {
+        uuid id PK
+    }
+```
+
+`BITACORA_AGENTE` resuelve la relacion N:M entre usuarios y agentes: cada usuario
+puede solicitar ejecuciones de varios agentes y cada agente puede atender a
+varios usuarios. La relacion usuario-organizacion es N:1; rol-usuario tambien
+es N:1. `auth_user_id` es opcional y unico para vincular una cuenta de Supabase
+Auth sin duplicar identidades. El trigger de alta requiere `organizacion_id` y
+`rol` en `raw_app_meta_data`, que solo debe establecer un proceso de servidor
+confiable; reutiliza el hash de contrasena de Supabase Auth para el login MITIS.
+
+## Diccionario de datos
+
+| Tabla | Campo | Tipo / clave | Proposito |
+|---|---|---|---|
+| `organizaciones` | `id` | `uuid PK` | Identificador del tenant. |
+|  | `nombre` | `text NOT NULL` | Nombre visible de la organizacion. |
+|  | `identificacion_legal` | `text UNIQUE NULL` | Identificacion legal heredada, se conserva durante la migracion. |
+|  | `auth0_org_id` | `varchar(80) UNIQUE NULL` | Identificador externo opcional conservado para compatibilidad. |
+|  | `creado_en`, `actualizado_en` | `timestamptz NOT NULL` | Alta y ultima modificacion. |
+| `roles` | `id_rol` | `smallint PK IDENTITY` | Clave del catalogo. |
+|  | `codigo` | `text UNIQUE NOT NULL` | Valor usado por RBAC: admin/analista/vendedor/auditor. |
+|  | `nombre` | `text UNIQUE NOT NULL` | Etiqueta: Administrador/Colaborador/Cliente/Auditor. |
+|  | `descripcion` | `text NOT NULL` | Proposito del rol. |
+| `usuarios` | `id` | `uuid PK` | Identificador interno. |
+|  | `organizacion_id` | `uuid FK NOT NULL` | Tenant propietario; parte de las FK compuestas. |
+|  | `id_rol` | `smallint FK NOT NULL` | Rol normalizado. |
+|  | `auth_user_id` | `uuid FK UNIQUE NULL` | Vinculo 1:1 opcional con `auth.users`. |
+|  | `email` | `text NOT NULL`, unico sin distinguir mayusculas | Credencial de inicio de sesion. |
+|  | `password_hash` | `text NOT NULL` | Hash bcrypt para la API privada; nunca se expone por Data API. |
+|  | `activo` | `boolean NOT NULL` | Bloquea cuentas desactivadas. |
+|  | `creado_en`, `actualizado_en` | `timestamptz NOT NULL` | Alta y ultima modificacion. |
+| `productos` | `id` | `uuid PK` | Identificador del producto. |
+|  | `organizacion_id` | `uuid FK NOT NULL` | Tenant propietario. |
+|  | `nombre` | `text NOT NULL` | Nombre indexado por tenant; no es unico porque el legado contiene productos con nombres repetidos. |
+|  | `categoria` | `text NULL` | Clasificacion comercial opcional. |
+|  | `precio_unitario` | `numeric(12,2) NOT NULL` | Precio vigente del catalogo. |
+|  | `costo_unitario` | `numeric(12,2) NULL` | Costo conocido; NULL significa que no se informo. |
+|  | `creado_en`, `actualizado_en` | `timestamptz NOT NULL` | Alta y ultima modificacion. |
+| `canales` | `id_canal` | `smallint PK IDENTITY` | Clave del catalogo global. |
+|  | `codigo` | `text UNIQUE NOT NULL` | Clave estable: presencial/transferencia/tarjeta. |
+|  | `nombre` | `text UNIQUE NOT NULL` | Etiqueta del canal. |
+| `cargas_csv` | `id` | `uuid PK` | Identificador de la carga. |
+|  | `organizacion_id` | `uuid FK NOT NULL` | Tenant propietario. |
+|  | `usuario_id` | `uuid FK NULL` | Usuario que inicio la carga, si se conoce. |
+|  | `archivo` | `varchar(255) NOT NULL` | Nombre del archivo; no contiene sus bytes ni una URL publica. |
+|  | `filas_validas` | `integer NOT NULL DEFAULT 0` | Cantidad de filas aceptadas. |
+|  | `estado` | `varchar(20) NOT NULL` | Flujo: pendiente/procesada/con_errores. |
+|  | `errores` | `jsonb NOT NULL DEFAULT []` | Lista validada de errores de filas, sin secretos. |
+|  | `creado_en`, `actualizado_en` | `timestamptz NOT NULL` | Alta y ultima modificacion. |
+| `ventas` | `id` | `uuid PK` | Identificador de la venta. |
+|  | `organizacion_id` | `uuid FK NOT NULL` | Tenant propietario. |
+|  | `carga_id` | `uuid FK NULL` | Carga CSV de origen, si aplica. |
+|  | `producto_id` | `uuid FK NULL` | Producto; se conserva la venta si se elimina el catalogo. |
+|  | `canal_id` | `smallint FK NULL` | Canal de pago/venta. |
+|  | `usuario_id` | `uuid FK NULL` | Usuario vendedor; puede quedar NULL al desvincularse. |
+|  | `fecha` | `date NOT NULL` | Fecha comercial. |
+|  | `cantidad` | `integer NOT NULL` | Unidades, debe ser mayor que cero. |
+|  | `precio_unitario` | `numeric(12,2) NOT NULL` | Precio unitario historico; se deriva del total si se omite. |
+|  | `costo_unitario` | `numeric(12,2) NULL` | Costo historico conocido; no se inventa. |
+|  | `precio_total` | `numeric(14,2) NOT NULL` | Total registrado de la venta. |
+|  | `origen` | `text NOT NULL` | Origen restringido a csv/manual/api. |
+|  | `creado_en` | `timestamptz NOT NULL` | Momento de insercion. |
+| `agentes` | `id_agente` | `smallint PK IDENTITY` | Clave del catalogo. |
+|  | `codigo`, `nombre` | `text UNIQUE NOT NULL` | Identidad estable y etiqueta del agente. |
+|  | `proposito` | `text NOT NULL` | Dominio de trabajo documentado. |
+|  | `proveedor_ia` | `text NOT NULL` | Proveedor configurable para la ejecucion. |
+|  | `activo` | `boolean NOT NULL` | Disponibilidad del agente. |
+| `bitacora_agente` | `id` | `uuid PK` | Identificador de ejecucion. |
+|  | `organizacion_id` | `uuid FK NOT NULL` | Tenant propietario. |
+|  | `id_agente` | `smallint FK NOT NULL` | Agente ejecutado. |
+|  | `usuario_id` | `uuid FK NULL` | Solicitante, si se conoce. |
+|  | `entrada_resumen` | `text NOT NULL` | Resumen redactado de entrada, no prompt crudo. |
+|  | `salida_resumen` | `text NULL` | Resumen redactado de salida. |
+|  | `resultado` | `text NOT NULL` | Estado: correcto/error/rechazado. |
+|  | `duracion_ms` | `integer NULL` | Duracion no negativa. |
+|  | `fecha` | `timestamptz NOT NULL` | Momento de ejecucion. |
+| `bitacora_integracion` | `id` | `uuid PK` | Identificador del evento. |
+|  | `organizacion_id` | `uuid FK NOT NULL` | Tenant propietario. |
+|  | `fuente` | `varchar(60) NOT NULL` | API o workflow que produjo el evento. |
+|  | `resultado` | `text NOT NULL` | Estado: correcto/error/parcial. |
+|  | `duracion_ms` | `integer NULL` | Duracion no negativa. |
+|  | `detalle` | `jsonb NOT NULL DEFAULT {}` | Metadatos de diagnostico sin tokens ni secretos. |
+|  | `fecha` | `timestamptz NOT NULL` | Momento de integracion. |
+| `consentimientos` | `id` | `uuid PK` | Identificador del consentimiento. |
+|  | `organizacion_id`, `usuario_id` | `uuid FK NOT NULL` | Tenant y titular del consentimiento. |
+|  | `finalidad` | `text NOT NULL` | Uso autorizado de los datos. |
+|  | `tipo` | `text NOT NULL DEFAULT 'terminos'` | Categoria de consentimiento. |
+|  | `otorgado` | `boolean NOT NULL` | Aceptacion vigente o revocada. |
+|  | `fecha_otorgamiento` | `timestamptz NOT NULL` | Fecha de aceptacion. |
+|  | `fecha_revocacion` | `timestamptz NULL` | Se establece al revocar; no se puede reactivar el mismo registro. |
+|  | `version_terminos` | `varchar(10) NOT NULL` | Version aceptada para trazabilidad. |
+|  | `anonimizado` | `boolean NOT NULL DEFAULT false` | Marca de tratamiento de anonimizado. |
+|  | `creado_en` | `timestamptz NOT NULL` | Fecha de registro en el sistema. |
+| `solicitudes_eliminacion` | `id` | `uuid PK` | Identificador de solicitud. |
+|  | `organizacion_id`, `usuario_id` | `uuid FK NOT NULL` | Tenant y titular solicitante. |
+|  | `estado` | `varchar(20) NOT NULL` | pendiente/verificada/completada/rechazada. |
+|  | `fecha_solicitud` | `timestamptz NOT NULL` | Fecha de recepcion. |
+|  | `fecha_resuelta` | `timestamptz NULL` | Requerida al completar o rechazar. |
+|  | `resuelta_por` | `uuid FK NULL` | Usuario que atendio la solicitud. |
+|  | `notas_resolucion` | `text NULL` | Justificacion operativa de la resolucion. |
+| `reportes_generados` | `id` | `uuid PK` | Identificador del reporte. |
+|  | `organizacion_id`, `usuario_id` | `uuid FK NOT NULL` | Tenant y propietario. |
+|  | `consulta` | `text NOT NULL` | Consulta que genero el reporte. |
+|  | `url_almacenamiento` | `text NOT NULL` | Ruta `<organizacion>/<usuario>/<archivo>.pdf` en bucket privado, nunca URL publica. |
+|  | `creado_en` | `timestamptz NOT NULL` | Fecha de generacion. |
+|  | `fecha_expiracion` | `timestamptz NOT NULL` | Expira en 24 horas como maximo. |
+| `auditoria` | `id` | `uuid PK` | Identificador del evento inmutable. |
+|  | `organizacion_id` | `uuid FK NOT NULL` | Tenant propietario; no se elimina en cascada. |
+|  | `usuario_id` | `uuid FK NULL` | Actor conocido, si esta disponible. |
+|  | `accion` | `text NOT NULL` | Operacion INSERT/UPDATE/DELETE. |
+|  | `entidad` | `text NOT NULL` | Tabla afectada. |
+|  | `entidad_id` | `uuid NULL` | Identificador de la fila afectada. |
+|  | `detalle` | `jsonb NOT NULL DEFAULT {}` | Metadatos minimos, sin contenido de negocio crudo. |
+|  | `creado_en` | `timestamptz NOT NULL` | Fecha del evento. |
+
+`NOT NULL` se indica salvo donde se marca `NULL`; los defaults del esquema
+generan UUID y fechas cuando aplica. Cada tabla tiene claves primarias y las
+relaciones se refuerzan con claves foraneas. Las referencias tenant-scoped usan
+claves compuestas `(id, organizacion_id)` para impedir cruces entre empresas.
+
+## Normalizacion
+
+El esquema evita repetir atributos descriptivos de roles, canales, productos y
+agentes en las transacciones: se guardan referencias a sus catalogos. Cada campo
+no clave depende de la clave de su propia entidad; los atributos de usuario no
+dependen del rol, ni los de venta del nombre de producto. Los importes unitarios
+en ventas son una instantanea historica intencional, no una copia del precio
+vigente del catalogo. Las claves compuestas garantizan el aislamiento por tenant;
+el indice de nombres de productos no es unico para conservar los duplicados que
+ya existen.
+
+## Seguridad y acceso
+
+- RLS esta habilitado en las 14 tablas de `public`; las politicas se limitan a
+  `authenticated` y exigen pertenencia activa al tenant y, para escritura, el rol
+  permitido. No se conceden privilegios de tabla a `anon` ni a `authenticated`:
+  el Data API permanece cerrado mientras la aplicacion use su JWT propio.
+- Las funciones auxiliares `SECURITY DEFINER` viven en `mitis_private`, fuera de
+  los esquemas expuestos, fijan `search_path`, validan `auth.uid()` y no permiten
+  leer los hashes de contrasena.
+- `usuarios.auth_user_id` debe vincularse desde un proceso de servidor confiable
+  con el UUID de Supabase Auth antes de habilitar privilegios del Data API. El
+  trigger de alta valida organizacion y rol desde `raw_app_meta_data`, nunca desde
+  metadata editable por el usuario. El backend actual usa JWT propios y PostgreSQL
+  directo; sus consultas siguen obligadas a filtrar por organizacion y no deben
+  exponerse al cliente.
+- Los reportes usan un bucket privado. El servidor genera signed URLs breves
+  solo tras comprobar la pertenencia y el vencimiento; la llave `service_role`
+  nunca se expone al frontend. Los objetos vencidos deben retirarse mediante un
+  proceso de limpieza programado.
+- Los datos de prueba son sinteticos y no crean usuarios ni contrasenas de demo.
+
+## Aplicacion local
+
+Con Docker Desktop instalado y ejecutandose:
+
+```powershell
+npx supabase@latest start
+npx supabase@latest db reset
+Push-Location Backend; npm test; Pop-Location
+```
+
+`db reset` aplica la migracion y despues carga `supabase/seed.sql`, que contiene
+datos sinteticos solo para desarrollo. La migracion crea el esquema si esta vacio
+y tambien actualiza el esquema legado sin reemplazar sus filas: conserva
+`identificacion_legal`, productos repetidos, ventas y auditoria. Deriva
+`precio_unitario` de ventas del total y la cantidad; no inventa costos historicos.
+Si encuentra usuarios existentes sin hash de contrasena o roles desconocidos,
+falla explicitamente para evitar bloquear cuentas o asignar permisos por defecto.
+
+Para un proyecto remoto, autentica el CLI con un token de alcance limitado y
+revisa siempre el destino:
+
+```powershell
+npx supabase@latest db push --dry-run --remote=<project-ref>
+npx supabase@latest db push --remote=<project-ref>
+```
+
+En CLI v3, `--remote` es necesario para un destino alojado. La confirmacion
+remota aplica solo las migraciones; no ejecuta `supabase/seed.sql`.

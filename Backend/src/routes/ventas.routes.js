@@ -7,7 +7,7 @@ const rbac = require('../middlewares/rbac');
 const validate = require('../middlewares/validate');
 
 const router = express.Router();
-const readRoles = ['admin', 'analista', 'vendedor'];
+const readRoles = ['admin', 'analista', 'vendedor', 'auditor'];
 const uuidSchema = Joi.string().guid().required();
 const dateSchema = Joi.date().iso();
 
@@ -75,8 +75,12 @@ router.post(
   async (req, res) => {
     const { producto_id, fecha = null, cantidad, precio_total, origen } = req.body;
     const { rows } = await db.query(
-      `INSERT INTO ventas (organizacion_id, producto_id, usuario_id, fecha, cantidad, precio_total, origen)
-       SELECT $1, p.id, $3, COALESCE($4::date, CURRENT_DATE), $5, $6, $7
+      `INSERT INTO ventas (
+         organizacion_id, producto_id, usuario_id, fecha, cantidad,
+         precio_unitario, costo_unitario, precio_total, origen
+       )
+       SELECT $1, p.id, $3, COALESCE($4::date, CURRENT_DATE), $5,
+              round($6::numeric / $5, 2), p.costo_unitario, $6, $7
        FROM productos p
        WHERE p.id = $2 AND p.organizacion_id = $1
        RETURNING *`,

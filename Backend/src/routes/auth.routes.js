@@ -28,9 +28,10 @@ function publicUser(user) {
 router.post('/login', validate(loginSchema), async (req, res) => {
   const email = req.body.email;
   const { rows } = await db.query(
-    `SELECT id, organizacion_id, email, password_hash, rol
-     FROM usuarios
-     WHERE LOWER(email) = $1 AND activo = true
+    `SELECT u.id, u.organizacion_id, u.email, u.password_hash, r.codigo AS rol
+     FROM usuarios u
+     JOIN roles r ON r.id_rol = u.id_rol
+     WHERE LOWER(u.email) = $1 AND u.activo = true
      LIMIT 2`,
     [email]
   );
@@ -60,9 +61,10 @@ router.post('/login', validate(loginSchema), async (req, res) => {
 
 router.get('/me', verifyJWT, async (req, res) => {
   const { rows } = await db.query(
-    `SELECT id, organizacion_id, email, rol
-     FROM usuarios
-     WHERE id = $1 AND organizacion_id = $2 AND activo = true`,
+    `SELECT u.id, u.organizacion_id, u.email, r.codigo AS rol
+     FROM usuarios u
+     JOIN roles r ON r.id_rol = u.id_rol
+     WHERE u.id = $1 AND u.organizacion_id = $2 AND u.activo = true`,
     [req.usuario.id, req.usuario.organizacion_id]
   );
 

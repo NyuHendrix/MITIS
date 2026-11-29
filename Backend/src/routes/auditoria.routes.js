@@ -7,7 +7,7 @@ const rbac = require('../middlewares/rbac');
 const router = express.Router();
 const dateSchema = Joi.date().iso();
 
-router.get('/', verifyJWT, rbac('admin', 'analista'), async (req, res) => {
+router.get('/', verifyJWT, rbac('admin', 'analista', 'auditor'), async (req, res) => {
   const filtersSchema = Joi.object({
     accion: Joi.string().trim().max(100),
     entidad: Joi.string().trim().max(100),
