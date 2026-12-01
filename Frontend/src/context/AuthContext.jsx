@@ -78,10 +78,17 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  const setDemoRole = useCallback((role) => {
+    if (!user) return;
+    const updated = { ...user, role };
+    session.setUser(updated);
+    setUser(updated);
+  }, [user]);
+
   const value = useMemo(() => ({
-    user, role: user?.role, booting, login, logout,
+    user, role: user?.role, booting, login, logout, setDemoRole,
     isAuthenticated: Boolean(user)
-  }), [user, booting, login, logout]);
+  }), [user, booting, login, logout, setDemoRole]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
