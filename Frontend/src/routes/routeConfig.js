@@ -7,10 +7,12 @@ import { lazy } from 'react';
 
 export const ROUTES = [
   { path: '/', public: true, component: lazy(() => import('../pages/public/LandingPage.jsx')) },
-  { path: '/ingresar', public: true, layout: 'auth', component: lazy(() => import('../pages/public/LoginPage.jsx')) },
-  { path: '/registro', public: true, layout: 'auth', component: lazy(() => import('../pages/public/RegisterPage.jsx')) },
-  { path: '/recuperar', public: true, layout: 'auth', component: lazy(() => import('../pages/public/ForgotPasswordPage.jsx')) },
-  { path: '/restablecer-contrasena', public: true, layout: 'auth', component: lazy(() => import('../pages/public/ResetPasswordPage.jsx')) },
+  { path: '/design-system', public: true, layout: 'default', component: lazy(() => import('../pages/design-system/DesignSystemPage.jsx')) },
+  { path: '/ingresar', public: true, layout: 'none', component: lazy(() => import('../pages/public/LoginPage.jsx')) },
+  { path: '/registro', public: true, layout: 'none', component: lazy(() => import('../pages/public/RegisterPage.jsx')) },
+  { path: '/recuperar', public: true, layout: 'none', component: lazy(() => import('../pages/public/ForgotPasswordPage.jsx')) },
+  { path: '/restablecer-contrasena', public: true, layout: 'none', component: lazy(() => import('../pages/public/ResetPasswordPage.jsx')) },
+  { path: '/contrasena-actualizada', public: true, layout: 'none', component: lazy(() => import('../pages/public/PasswordUpdatedPage.jsx')) },
   { path: '/privacidad', public: true, layout: 'legal', component: lazy(() => import('../pages/public/PrivacyPolicyPage.jsx')) },
   { path: '/terminos', public: true, layout: 'legal', component: lazy(() => import('../pages/public/TermsPage.jsx')) },
   { path: '/prohibido', public: true, component: lazy(() => import('../pages/public/ForbiddenPage.jsx')) },

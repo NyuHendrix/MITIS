@@ -5,9 +5,11 @@
  */
 import { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, Sparkles } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { COPY } from '../../config/copy.es.js';
+import AuthFooter from '../../components/auth/AuthFooter.jsx';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -17,6 +19,8 @@ export default function LoginPage() {
   const [form, setForm] = useState({ email: '', password: '' });
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [variant, setVariant] = useState('split');
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -39,33 +43,81 @@ export default function LoginPage() {
   };
 
   return (
-    <form className="auth-card" onSubmit={onSubmit} noValidate>
-      <h1>Bienvenido a MITIS</h1>
-      <p className="lead">Tu espacio sereno para entender tu negocio. Ingresa con calma.</p>
-
-      {errors.form && <p className="hint-error" role="alert">{errors.form}</p>}
-
-      <div className="field">
-        <label htmlFor="email">Correo</label>
-        <input id="email" type="email" autoComplete="email"
-          value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-        {errors.email && <span className="hint-error">{errors.email}</span>}
+    <main className={`auth-page auth-login auth-login--${variant}`}>
+      <div className="auth-variant-switch" aria-label="Variante visual">
+        <button type="button" className={variant === 'split' ? 'active' : ''} onClick={() => setVariant('split')}>Tarjeta partida</button>
+        <button type="button" className={variant === 'jungle' ? 'active' : ''} onClick={() => setVariant('jungle')}>Selva</button>
       </div>
 
-      <div className="field">
-        <label htmlFor="password">Contraseña</label>
-        <input id="password" type="password" autoComplete="current-password"
-          value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-        {errors.password && <span className="hint-error">{errors.password}</span>}
-      </div>
+      {variant === 'split' ? (
+        <section className="auth-split" aria-label="Iniciar sesión">
+          <aside className="auth-split__visual">
+            <img src="/src/img/MITIS-Logo.jpeg" alt="MITIS" className="auth-logo" />
+            <div className="auth-split__quote">
+              <Sparkles size={22} />
+              <blockquote>Todo a su ritmo.<br />Tus datos están aquí.</blockquote>
+            </div>
+            <img src="/src/img/chatBot.jpeg" alt="Breidy" className="auth-split__sloth" />
+            <span className="auth-mobile-chip">Hacienda v4.4 conectado</span>
+          </aside>
+          <form className="auth-split__form" onSubmit={onSubmit} noValidate>
+            <div>
+              <span className="auth-eyebrow">CUIDADO DE CUENTA</span>
+              <h1>Bienvenido de nuevo</h1>
+              <p>Ingresa a tu espacio sereno.</p>
+            </div>
+            {errors.form && <div className="auth-alert" role="alert">No pudimos verificar tus datos. Revisa el correo y la contraseña e inténtalo de nuevo.</div>}
+            <AuthFields form={form} setForm={setForm} errors={errors} showPassword={showPassword} setShowPassword={setShowPassword} />
+            <Link className="auth-forgot" to="/recuperar">¿Olvidaste tu contraseña?</Link>
+            <button className="auth-primary" type="submit" disabled={busy}>{busy ? COPY.loadingShort : 'Iniciar sesión'} <ArrowRight size={18} /></button>
+            <p className="auth-account">¿Aún no tienes cuenta? <Link to="/registro">Crear una cuenta</Link></p>
+            <p className="auth-security"><ShieldCheck size={15} /> Conexión cifrada con HTTPS · Ley 8968</p>
+          </form>
+        </section>
+      ) : (
+        <section className="auth-jungle" aria-label="Iniciar sesión">
+          <div className="auth-jungle__glow" />
+          <form className="auth-jungle__card" onSubmit={onSubmit} noValidate>
+            <img src="/src/img/MITIS-Logo.jpeg" alt="MITIS" className="auth-logo" />
+            {errors.form && <div className="auth-alert" role="alert">No pudimos verificar tus datos. Revisa el correo y la contraseña e inténtalo de nuevo.</div>}
+            <AuthFields form={form} setForm={setForm} errors={errors} showPassword={showPassword} setShowPassword={setShowPassword} userLabel />
+            <Link className="auth-forgot" to="/recuperar">¿Olvidaste tu contraseña?</Link>
+            <button className="auth-primary" type="submit" disabled={busy}>{busy ? COPY.loadingShort : 'Iniciar Sesión'} <ArrowRight size={18} /></button>
+            <p className="auth-jungle__seal"><ShieldCheck size={14} /> Pura Vida Data Security · Costa Rica</p>
+          </form>
+        </section>
+      )}
+      <AuthFooter compact />
+    </main>
+  );
+}
 
-      <button className="btn btn--primary" disabled={busy} style={{ width: '100%' }}>
-        {busy ? COPY.loadingShort : 'Ingresar'}
-      </button>
-
-      <p style={{ marginTop: '1rem', fontSize: '0.85rem', color: 'var(--ink-soft)' }}>
-        <Link to="/recuperar">Olvidé mi contraseña</Link> · <Link to="/registro">Crear cuenta</Link>
-      </p>
-    </form>
+function AuthFields({ form, setForm, errors, showPassword, setShowPassword, userLabel = false }) {
+  return (
+    <div className="auth-fields">
+      <label htmlFor="email">
+        <span>{userLabel ? 'Usuario' : 'Correo'}</span>
+        <div className="auth-field-control">
+          <Mail size={17} />
+          <input id="email" type="email" autoComplete="email" placeholder="ana@cafecentral.cr"
+            value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })}
+            aria-invalid={Boolean(errors.email)} />
+        </div>
+        {errors.email && <small role="alert">{errors.email}</small>}
+      </label>
+      <label htmlFor="password">
+        <span>Contraseña</span>
+        <div className="auth-field-control">
+          <LockKeyhole size={17} />
+          <input id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="••••••••"
+            value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })}
+            aria-invalid={Boolean(errors.password)} />
+          <button type="button" aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'} onClick={() => setShowPassword(!showPassword)}>
+            {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+          </button>
+        </div>
+        {errors.password && <small role="alert">{errors.password}</small>}
+      </label>
+    </div>
   );
 }

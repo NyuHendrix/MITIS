@@ -11,16 +11,26 @@ import { useAuth } from '../../context/AuthContext.jsx';
 export default function Sidebar() {
   const { user, logout } = useAuth();
   const items = NAV_BY_ROLE[user?.role] || [];
+  const iconMap = {
+    home: '◫', upload: '⇧', history: '↺', box: '◇', chat: '✦', spark: '✧',
+    link: '⌁', doc: '▤', users: '◎', shield: '◇', flow: '⟳', user: '○', close: '×'
+  };
+  const groups = {
+    governance: items.filter((item) => ['/panel/admin','/ventas/cargar','/ventas/historial','/catalogo','/breidy','/agentes','/integraciones','/reportes','/panel/colaborador','/panel/cliente','/panel/auditor'].includes(item.to)),
+    compliance: items.filter((item) => ['/admin/usuarios','/admin/agentes','/admin/solicitudes','/admin/automatizaciones','/auditoria/bitacoras','/auditoria/ejecuciones','/auditoria/integraciones','/cuenta/perfil','/cuenta/privacidad','/cuenta/baja'].includes(item.to))
+  };
   return (
-    <aside className="dash-side">
-      <div className="dash-brand">MITIS<small>sereno · eficaz</small></div>
-      <nav className="dash-nav" aria-label="Navegación principal">
-        {items.map((item) => <NavLink key={item.to} to={item.to} className={({ isActive }) => isActive ? 'active' : ''}>{item.label}</NavLink>)}
+    <aside className="mitis-sidebar">
+      <div className="mitis-sidebar__brand"><img src="/src/img/MITIS-Logo.jpeg" alt="" /><span><strong>MITIS</strong><small>sereno · eficaz</small></span></div>
+      <nav className="mitis-sidebar__nav" aria-label="Navegación principal">
+        <p>GOBERNANZA & CONTROL</p>
+        {groups.governance.map((item) => <NavLink key={item.to} to={item.to} className={({ isActive }) => isActive ? 'active' : ''}><b>{iconMap[item.icon]}</b>{item.label}</NavLink>)}
+        {groups.compliance.length > 0 && <><p>CUMPLIMIENTO COSTA RICA</p>{groups.compliance.map((item) => <NavLink key={item.to} to={item.to} className={({ isActive }) => isActive ? 'active' : ''}><b>{iconMap[item.icon]}</b>{item.label}</NavLink>)}</>}
       </nav>
-      <div className="dash-user">
-        <div className="dash-user__avatar" aria-hidden="true">{user?.fullName?.slice(0, 1).toUpperCase() || 'M'}</div>
-        <div className="dash-user__meta"><strong>{user?.fullName}</strong><span>{ROLE_LABELS[user?.role] || user?.role}</span></div>
-        <button className="btn btn--ghost" style={{ marginLeft: 'auto', padding: '0.4rem 0.9rem' }} onClick={logout}>Salir</button>
+      <div className="mitis-node">
+        <span>REGIÓN</span><strong>Nodo San José CR-01</strong>
+        <small>Latencia 42 ms</small>
+        <em>Modo determinista ACTIVO</em>
       </div>
     </aside>
   );
