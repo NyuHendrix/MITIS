@@ -21,6 +21,13 @@ import './styles/dashboard.css';
 import './styles/agents.css';
 import './styles/governance.css';
 
+try {
+  const savedTheme = localStorage.getItem('mitis-theme');
+  document.documentElement.classList.toggle('dark', savedTheme === 'Noche del perezoso');
+} catch {
+  // El navegador puede bloquear storage; la preferencia permanece en memoria.
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>

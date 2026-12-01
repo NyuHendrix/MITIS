@@ -2,7 +2,7 @@
 
 Aplicación React 18 + Vite del proyecto MITIS.
 
-## Instalación
+## Ejecutar
 
 ```bash
 npm install
@@ -10,10 +10,25 @@ cp .env.example .env
 npm run dev
 ```
 
-## Variables
+La interfaz queda disponible en `http://localhost:5173`.
 
-- `VITE_API_URL`: base `/api/v1`; predeterminado `http://localhost:4000/api/v1`.
-- `VITE_ENABLE_DEMO`: datos de muestra explícitos; mantener `false`.
+## Variables de entorno
+
+- `VITE_API_URL`: base del backend Express; predeterminado `http://localhost:3000/api/v1`.
+- `VITE_USE_MOCKS=true`: usa datos simulados en memoria, sin requerir el backend.
+- `VITE_USE_MOCKS=false`: usa la API real y JWT.
+- `VITE_ENABLE_DEMO=false`: conserva el modo demo separado de las llamadas principales.
+
+Nunca agregues secretos al frontend.
+
+## Roles de demostración
+
+- Administrador: acceso completo dentro de su organización.
+- Colaborador: carga CSV, catálogo, agentes y consulta.
+- Cliente/contador: panel, reportes compartidos y Breidy.
+- Auditor: panel, bitácoras e integraciones en solo lectura.
+
+En desarrollo aparece un selector **Rol demo** en la barra superior.
 
 ## Scripts
 
@@ -23,6 +38,14 @@ npm run dev
 - `npm test`: Vitest una sola vez.
 - `npm run test:watch`: Vitest interactivo.
 
-## Roles
+## Rutas principales
 
-Administrador, colaborador, cliente y auditor. El RBAC visual oculta acciones, pero el backend siempre valida el acceso real.
+- Autenticación: `/login`, `/registro`, `/recuperar`, `/nueva-contrasena`, `/contrasena-actualizada`
+- Operación: `/`, `/dashboard`, `/agentes`, `/agentes/lector-facturas`, `/automatizaciones`
+- Datos: `/carga-csv`, `/carga-csv/procesando`, `/breidy`, `/documentos`, `/documentos/:id`
+- Gobierno: `/bitacoras`, `/reportes`, `/integraciones`, `/productos-canales`
+- Cuenta: `/usuarios-roles`, `/perfil`, `/baja`
+- Estados: `/estado/aprobada`, `/estado/denegada`, `/estado/procesando`
+- Legal: `/privacidad`, `/terminos`
+
+Las rutas de acceso denegado usan `/prohibido`. El RBAC visual mejora la experiencia, pero el backend debe validar siempre los permisos reales.
