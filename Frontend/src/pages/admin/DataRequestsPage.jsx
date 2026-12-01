@@ -1,1 +1,3 @@
-/** @module src/pages/admin/DataRequestsPage @responsibility Solicitudes de baja y datos. @requirements RF-21 */ import PlaceholderPage from '../PlaceholderPage.jsx'; export default function DataRequestsPage(){ return <PlaceholderPage title="Solicitudes de baja" />; }
+export default function DataRequestsPage() {
+  return <div className="gov-page"><div className="mitis-page-head"><div><p>Gobernanza de datos</p><h1>Solicitudes de baja</h1></div></div><section className="mitis-card"><h2>Solicitudes activas</h2><p className="mitis-card__sub">Todas las solicitudes conservan trazabilidad</p>{[['MITIS-BAJA-2026-30011','Ana Vargas','Plazo de gracia','30 nov 2026'],['MITIS-BAJA-2026-30008','Carlos Mora','Finalizada','28 nov 2026']].map(([id,name,status,date])=><div className="mitis-flow" key={id}><div><strong>{name}</strong><small>{id} · {date}</small></div><span className="mitis-status">{status}</span></div>)}</section></div>;
+}

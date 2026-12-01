@@ -5,11 +5,10 @@
  */
 import { NavLink } from 'react-router-dom';
 import { NAV_BY_ROLE } from '../../config/navigation.js';
-import { ROLE_LABELS } from '../../utils/roles.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 
 export default function Sidebar() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const items = NAV_BY_ROLE[user?.role] || [];
   const iconMap = {
     home: '◫', upload: '⇧', history: '↺', box: '◇', chat: '✦', spark: '✧',

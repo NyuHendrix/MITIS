@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { ArrowRight, Check, FileSpreadsheet, Sparkles, Upload } from 'lucide-react';
+import { ArrowRight, Check, Sparkles, Upload } from 'lucide-react';
 
 export default function UploadCsvPage() {
   const [step,setStep] = useState(1);
-  const [progress,setProgress] = useState(78);
+  const [progress] = useState(78);
   const mappings = [
     ['Fecha transacción','fecha_venta','98 %'],
     ['Nombre_Producto','nombre_producto','100 %'],

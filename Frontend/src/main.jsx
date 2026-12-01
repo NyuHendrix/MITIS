@@ -19,6 +19,7 @@ import './styles/design-system.css';
 import './styles/auth.css';
 import './styles/dashboard.css';
 import './styles/agents.css';
+import './styles/governance.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

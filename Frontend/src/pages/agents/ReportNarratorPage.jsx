@@ -1,1 +1,4 @@
-/** @module src/pages/agents/ReportNarratorPage @responsibility Narrativa de reportes. @requirements RF-12, RF-17 */ import PlaceholderPage from '../PlaceholderPage.jsx'; export default function ReportNarratorPage(){ return <PlaceholderPage title="Narrador de reportes" />; }
+import { FileText } from 'lucide-react';
+export default function ReportNarratorPage() {
+  return <div className="gov-page"><div className="mitis-page-head"><div><p>Agente de reportes</p><h1>Narrador de reportes</h1></div></div><section className="mitis-grid-2"><article className="mitis-card"><h2>Resumen narrado</h2><p className="mitis-card__sub">Novimientos de noviembre</p><div className="mitis-breidy-recommend"><img src="/src/img/chatBot.jpeg" alt="Breidy"/><div><strong>Breidy explica</strong><p>Las ventas cerraron en ₡450.000,00. El margen fue de 38,4 %, con SINPE Móvil como canal principal.</p></div></div></article><article className="mitis-card"><h2>Generar documento</h2><p className="mitis-card__sub">PDF · Evidencia incluida</p><button className="mitis-button primary" style={{width:'100%'}}><FileText size={15}/>Redactar reporte</button></article></section></div>;
+}
