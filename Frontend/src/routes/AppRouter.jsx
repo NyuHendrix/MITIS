@@ -16,7 +16,7 @@ import SlothLoader from '../components/feedback/SlothLoader.jsx';
 import { COPY } from '../config/copy.es.js';
 
 const LAYOUTS = {
-  auth: AuthLayout, legal: LegalLayout, dashboard: DashboardLayout, default: PublicLayout
+  auth: AuthLayout, legal: LegalLayout, dashboard: DashboardLayout, none: ({ children }) => children, default: PublicLayout
 };
 
 export default function AppRouter() {
