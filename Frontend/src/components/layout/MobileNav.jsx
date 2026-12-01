@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Search, Sparkles, Upload, SlidersHorizontal } from 'lucide-react';
+import { LayoutDashboard, Sparkles, Upload, SlidersHorizontal } from 'lucide-react';
 
 export default function MobileNav() {
   return (

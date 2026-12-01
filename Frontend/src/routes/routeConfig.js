@@ -6,7 +6,7 @@
 import { lazy } from 'react';
 
 export const ROUTES = [
-  { path: '/', public: true, component: lazy(() => import('../pages/public/LandingPage.jsx')) },
+  { path: '/', public: true, layout: 'none', component: lazy(() => import('../pages/public/LandingPage.jsx')) },
   { path: '/design-system', public: true, layout: 'default', component: lazy(() => import('../pages/design-system/DesignSystemPage.jsx')) },
   { path: '/ingresar', public: true, layout: 'none', component: lazy(() => import('../pages/public/LoginPage.jsx')) },
   { path: '/registro', public: true, layout: 'none', component: lazy(() => import('../pages/public/RegisterPage.jsx')) },
@@ -15,7 +15,8 @@ export const ROUTES = [
   { path: '/contrasena-actualizada', public: true, layout: 'none', component: lazy(() => import('../pages/public/PasswordUpdatedPage.jsx')) },
   { path: '/privacidad', public: true, layout: 'legal', component: lazy(() => import('../pages/public/PrivacyPolicyPage.jsx')) },
   { path: '/terminos', public: true, layout: 'legal', component: lazy(() => import('../pages/public/TermsPage.jsx')) },
-  { path: '/prohibido', public: true, component: lazy(() => import('../pages/public/ForbiddenPage.jsx')) },
+  { path: '/prohibido', public: true, layout: 'none', component: lazy(() => import('../pages/public/ForbiddenPage.jsx')) },
+  { path: '/operacion-aprobada', public: true, layout: 'none', component: lazy(() => import('../pages/public/ApprovedPage.jsx')) },
   { path: '/panel', layout: 'dashboard', component: lazy(() => import('../pages/dashboard/HomePage.jsx')) },
   { path: '/panel/admin', layout: 'dashboard', roles: ['admin'], component: lazy(() => import('../pages/dashboard/AdminDashboardPage.jsx')) },
   { path: '/panel/cliente', layout: 'dashboard', roles: ['client'], component: lazy(() => import('../pages/dashboard/OwnerDashboardPage.jsx')) },
@@ -50,5 +51,5 @@ export const ROUTES = [
   { path: '/cuenta/perfil', layout: 'dashboard', component: lazy(() => import('../pages/account/ProfilePage.jsx')) },
   { path: '/cuenta/privacidad', layout: 'dashboard', component: lazy(() => import('../pages/account/PrivacyCenterPage.jsx')) },
   { path: '/cuenta/baja', layout: 'dashboard', component: lazy(() => import('../pages/account/DeleteAccountPage.jsx')) },
-  { path: '*', public: true, component: lazy(() => import('../pages/public/NotFoundPage.jsx')) }
+  { path: '*', public: true, layout: 'none', component: lazy(() => import('../pages/public/NotFoundPage.jsx')) }
 ];

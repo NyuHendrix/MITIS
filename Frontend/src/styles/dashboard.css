@@ -103,6 +103,7 @@
 .mitis-status::before { content:''; width:6px; height:6px; border-radius:50%; background:#66A56F; }
 .mitis-status.pause { background:#FBE4E1; color:#9A4A3A; }
 .mitis-status.pause::before { background:#C48468; }
+.mitis-card h2 svg { vertical-align:-3px; }
 
 @media(max-width:1100px){ .mitis-kpi-grid{grid-template-columns:repeat(2,1fr)} .mitis-grid-2{grid-template-columns:1fr} }
 @media(max-width:900px){

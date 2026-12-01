@@ -20,8 +20,8 @@
   --ink-faint: #8a938c;
 
   /* Tipografías */
-  --font-title: 'Lora', Georgia, serif;
-  --font-body: 'Poppins', system-ui, sans-serif;
+  --font-title: 'Newsreader', 'Fraunces', Georgia, serif;
+  --font-body: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif;
 
   /* Espacios y radios */
   --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem;
