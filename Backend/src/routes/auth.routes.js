@@ -1,5 +1,4 @@
 const express = require('express');
-const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const Joi = require('joi');
@@ -7,9 +6,9 @@ const db = require('../config/db');
 const env = require('../config/env');
 const validate = require('../middlewares/validate');
 const verifyJWT = require('../middlewares/verifyJWT');
+const { comparePassword, DUMMY_PASSWORD_HASH } = require('../utils/passwordHash');
 
 const router = express.Router();
-const dummyPasswordHash = bcrypt.hashSync('invalid-login-attempt', 10);
 const SESSION_MAX_AGE_MS = 8 * 60 * 60 * 1000;
 
 function hashIp(ip) {
@@ -82,9 +81,9 @@ router.post('/login', validate(loginSchema), async (req, res) => {
     [email]
   );
   const user = rows.length === 1 ? rows[0] : null;
-  const passwordMatches = await bcrypt.compare(
+  const passwordMatches = await comparePassword(
     req.body.password,
-    user ? user.password_hash : dummyPasswordHash
+    user ? user.password_hash : DUMMY_PASSWORD_HASH
   );
 
   if (!user || !passwordMatches) {
