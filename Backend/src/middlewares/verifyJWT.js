@@ -1,33 +1,87 @@
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
+const db = require('../config/db');
 const env = require('../config/env');
 const { ROLES } = require('../config/constants');
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const allowedRoles = Object.values(ROLES);
+const SESSION_MAX_AGE_MS = 8 * 60 * 60 * 1000;
 
-const verifyJWT = (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ mensaje: 'No se proporcionó un token de acceso válido.' });
+function hashIp(ip) {
+  return crypto.createHash('sha256').update(ip || 'unknown').digest('hex');
+}
+
+function hashUa(ua) {
+  return crypto.createHash('sha256').update(ua || 'unknown').digest('hex');
+}
+
+async function resolveSession(req) {
+  // 1. Preferir sesión opaca en cookie HttpOnly
+  const opaqueId = req.cookies ? req.cookies['__Host-mitis-session'] : null;
+  if (opaqueId && typeof opaqueId === 'string' && opaqueId.length >= 32) {
+    const { rows } = await db.query(
+      `SELECT s.usuario_id, s.organizacion_id, s.rol, s.expira_en, s.activa
+       FROM sesiones_activas s
+       WHERE s.id = $1 AND s.activa = true`,
+      [opaqueId]
+    );
+    const sess = rows[0];
+    if (sess && new Date(sess.expira_en) > new Date()) {
+      // Actualizar último uso (fire-and-forget)
+      db.query(
+        `UPDATE sesiones_activas SET ultima_uso = now(), ip_hash = $2, ua_hash = $3 WHERE id = $1`,
+        [opaqueId, hashIp(req.ip), hashUa(req.headers['user-agent'])]
+      ).catch(() => {});
+      return {
+        id: sess.usuario_id,
+        organizacion_id: sess.organizacion_id,
+        rol: sess.rol,
+        sessionId: opaqueId,
+      };
+    }
   }
 
-  const token = authHeader.split(' ')[1];
+  // 2. Fallback a JWT en Authorization header (modo transición)
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.split(' ')[1];
+    try {
+      const payload = jwt.verify(token, env.jwtSecret, { algorithms: ['HS256'] });
+      if (
+        payload
+        && typeof payload === 'object'
+        && UUID_PATTERN.test(payload.id)
+        && UUID_PATTERN.test(payload.organizacion_id)
+        && allowedRoles.includes(payload.rol)
+      ) {
+        return {
+          id: payload.id,
+          organizacion_id: payload.organizacion_id,
+          rol: payload.rol,
+          sessionId: null,
+        };
+      }
+    } catch {
+      // token inválido, continuar para rechazar
+    }
+  }
+
+  return null;
+}
+
+const verifyJWT = async (req, res, next) => {
   try {
-    const payload = jwt.verify(token, env.jwtSecret, { algorithms: ['HS256'] });
-    if (
-      !payload
-      || typeof payload !== 'object'
-      || !UUID_PATTERN.test(payload.id)
-      || !UUID_PATTERN.test(payload.organizacion_id)
-      || !allowedRoles.includes(payload.rol)
-    ) {
+    const session = await resolveSession(req);
+    if (!session) {
       return res.status(401).json({ mensaje: 'El token es inválido o ha expirado.' });
     }
     req.usuario = {
-      id: payload.id,
-      organizacion_id: payload.organizacion_id,
-      rol: payload.rol,
+      id: session.id,
+      organizacion_id: session.organizacion_id,
+      rol: session.rol,
     };
+    req.sessionId = session.sessionId;
     next();
   } catch (err) {
     return res.status(401).json({ mensaje: 'El token es inválido o ha expirado.' });
@@ -35,3 +89,5 @@ const verifyJWT = (req, res, next) => {
 };
 
 module.exports = verifyJWT;
+module.exports.resolveSession = resolveSession;
+module.exports.SESSION_MAX_AGE_MS = SESSION_MAX_AGE_MS;

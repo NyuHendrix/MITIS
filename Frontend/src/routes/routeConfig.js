@@ -7,6 +7,10 @@ import { lazy } from 'react';
 
 export const ROUTES = [
   { path: '/', public: true, layout: 'none', component: lazy(() => import('../pages/public/LandingPage.jsx')) },
+  { path: '/explorar', public: true, layout: 'none', component: lazy(() => import('../pages/public/ExplorePage.jsx')) },
+  { path: '/buscar', public: true, layout: 'none', component: lazy(() => import('../pages/public/SearchPage.jsx')) },
+  { path: '/planes', public: true, layout: 'none', component: lazy(() => import('../pages/public/PlansPage.jsx')) },
+  { path: '/detalle/:slug', public: true, layout: 'none', component: lazy(() => import('../pages/public/CatalogDetailPage.jsx')) },
   { path: '/design-system', public: true, layout: 'default', component: lazy(() => import('../pages/design-system/DesignSystemPage.jsx')) },
   { path: '/login', public: true, layout: 'none', component: lazy(() => import('../pages/public/LoginPage.jsx')) },
   { path: '/ingresar', public: true, layout: 'none', component: lazy(() => import('../pages/public/LoginPage.jsx')) },

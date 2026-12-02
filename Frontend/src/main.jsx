@@ -20,6 +20,7 @@ import './styles/auth.css';
 import './styles/dashboard.css';
 import './styles/agents.css';
 import './styles/governance.css';
+import './styles/landing.css';
 
 try {
   const savedTheme = localStorage.getItem('mitis-theme');

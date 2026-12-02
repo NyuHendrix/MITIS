@@ -1,16 +1,93 @@
+/**
+ * @module src/pages/public/LandingPage
+ * @responsibility Portada premium con hero, estanterías y banda promocional.
+ */
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Download, ShieldCheck, Sparkles, Upload } from 'lucide-react';
-import SplitText from '../../components/reactbits/SplitText.jsx';
-import Magnet from '../../components/reactbits/Magnet.jsx';
+import { ArrowRight, Sparkles, ShieldCheck, Zap } from 'lucide-react';
+import HeroCarousel from '../../components/landing/HeroCarousel.jsx';
+import ContentShelf from '../../components/landing/ContentShelf.jsx';
+import DetailDialog from '../../components/landing/DetailDialog.jsx';
+import LandingHeader from '../../components/landing/LandingHeader.jsx';
+import LandingFooter from '../../components/landing/LandingFooter.jsx';
+import { COLLECTIONS, CATALOG_ITEMS, getItemsBySlugs } from '../../data/landingData.js';
 
 export default function LandingPage() {
+  const [dialogItem, setDialogItem] = useState(null);
+
+  const popularItems = CATALOG_ITEMS.filter((item) =>
+    ['breidy-asistente', 'lector-facturas', 'analista-margen', 'pulso-sereno'].includes(item.slug)
+  );
+  const newItems = CATALOG_ITEMS.filter((item) =>
+    ['narrador-reportes', 'cumplimiento-ley8968', 'mapa-csv'].includes(item.slug)
+  );
+
   return (
-    <main className="gov-land">
-      <nav className="gov-land-nav"><Link className="gov-land-brand" to="/"><img src="/src/img/MITIS-Logo.jpeg" alt=""/><strong>MITIS</strong></Link><div><Link to="/ingresar">Ingresar</Link><Magnet><Link className="mitis-button primary" to="/registro">Crear cuenta</Link></Magnet></div></nav>
-      <section className="gov-land-hero"><div><span>Para PYMES de Costa Rica</span><SplitText text="Tus ventas, explicadas con calma" tag="h1" className="gov-land-hero__title" /><p>Agentes de IA que organizan tus datos y te ayudan a decidir sin perder el ritmo.</p><Magnet><Link className="mitis-button primary" to="/registro">Comienza con calma <ArrowRight size={16}/></Link></Magnet></div><img src="/src/img/chatBot.jpeg" alt="Breidy"/></section>
-      <section className="gov-land-steps"><h2>Cómo funciona</h2><div>{[['1','Carga el CSV',Upload],['2','Pregúntale a Breidy',Sparkles],['3','Descarga tu reporte',Download]].map(([number,title,Icon])=><article key={title}><span>{number}</span><Icon size={22}/><strong>{title}</strong></article>)}</div></section>
-      <section className="gov-land-trust"><article><Sparkles size={22}/><h2>Transparencia radical</h2><p>Modo Evidencia muestra la consulta, las filas procesadas y el hash criptográfico.</p></article><article><ShieldCheck size={22}/><h2>Seguridad y respaldo</h2><p>Protección conforme a la Ley N.º 8968, cifrado SHA-256 y TLS 1.3.</p></article></section>
-      <section className="gov-land-final"><h2>Tu calma, a la velocidad de la luz.</h2><p>Sereno en apariencia, eficaz en resultado.</p><Link className="mitis-button primary" to="/registro">Crear mi cuenta <ArrowRight size={16}/></Link></section>
-    </main>
+    <div className="land-page">
+      <LandingHeader />
+      <main id="main-content">
+        <HeroCarousel />
+
+        <ContentShelf
+          title="Populares"
+          description="Lo que más usan equipos como el tuyo."
+          items={popularItems}
+          onInfo={setDialogItem}
+          seeAllLink="/explorar"
+        />
+
+        <section className="land-promo" aria-labelledby="promo-title">
+          <div className="land-promo__content">
+            <Sparkles size={28} aria-hidden="true" />
+            <h2 id="promo-title">Prueba MITIS sin prisa</h2>
+            <p>14 días de acceso completo. Sin tarjeta. Sin compromiso.</p>
+            <Link className="btn btn--primary" to="/planes">Comenzar prueba <ArrowRight size={16} /></Link>
+          </div>
+        </section>
+
+        {COLLECTIONS.map((collection) => (
+          <ContentShelf
+            key={collection.id}
+            title={collection.title}
+            description={collection.description}
+            items={getItemsBySlugs(collection.itemSlugs)}
+            onInfo={setDialogItem}
+            seeAllLink={`/explorar?coleccion=${collection.slug}`}
+          />
+        ))}
+
+        <ContentShelf
+          title="Novedades"
+          description="Lo último que hemos añadido al catálogo."
+          items={newItems}
+          onInfo={setDialogItem}
+          seeAllLink="/explorar?categoria=todo&orden=novedades"
+        />
+
+        <section className="land-trust" aria-labelledby="trust-title">
+          <h2 id="trust-title">Diseñado para la calma operativa</h2>
+          <div className="land-trust__grid">
+            <article>
+              <Zap size={22} aria-hidden="true" />
+              <h3>Automatización consciente</h3>
+              <p>Los agentes hacen el trabajo repetitivo para que tú decidas con claridad.</p>
+            </article>
+            <article>
+              <ShieldCheck size={22} aria-hidden="true" />
+              <h3>Seguridad conforme a la Ley 8968</h3>
+              <p>Tus datos están cifrados y nunca se usan para entrenar modelos.</p>
+            </article>
+            <article>
+              <Sparkles size={22} aria-hidden="true" />
+              <h3>Inteligencia explicable</h3>
+              <p>Cada respuesta de Breidy muestra sus fuentes y el modo evidencia cuando lo necesitas.</p>
+            </article>
+          </div>
+        </section>
+      </main>
+      <LandingFooter />
+      <DetailDialog open={Boolean(dialogItem)} item={dialogItem} onClose={() => setDialogItem(null)} />
+    </div>
   );
 }
+
