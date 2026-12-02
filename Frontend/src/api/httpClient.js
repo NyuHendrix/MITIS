@@ -8,10 +8,13 @@ import axios from 'axios';
 import env from '../config/env.js';
 import { session } from '../utils/sessionStorage.js';
 
-const httpClient = axios.create({ baseURL: env.apiUrl, timeout: 15000 });
+const httpClient = axios.create({ baseURL: env.apiUrl, timeout: 15000, withCredentials: true });
 
 httpClient.interceptors.request.use((config) => {
-  const token = session.getToken();
+  // La sesión opaca viaja automáticamente en la cookie HttpOnly (withCredentials).
+  // No se almacena token en sessionStorage ni en JavaScript accesible.
+  // Fallback: si aún existe un token legacy en sessionStorage, se envía durante transición.
+  const token = session.getToken ? session.getToken() : null;
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });

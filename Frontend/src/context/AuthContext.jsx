@@ -1,8 +1,8 @@
 /**
  * @module src/context/AuthContext
- * @responsibility Estado de sesión: usuario, rol, token en memoria con respaldo
- *   en sessionStorage, login/logout y expiración.
- * @requirements RF-02, RNF-01, RNF-06
+ * @responsibility Estado de sesión: usuario y rol en memoria, login/logout y expiración.
+ *   La sesión opaca viaja en cookie HttpOnly; no se almacena token en JavaScript.
+ * @requirements RF-02, RNF-01, RNF-06, seguridad-authentication
  */
 import { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
 import { authApi } from '../api/auth.api.js';
@@ -34,22 +34,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     setSessionExpiredHandler(() => setUser(null));
-    const token = session.getToken();
-    if (!token) { setBooting(false); return; }
-    try {
-      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-      if (payload.exp && payload.exp * 1000 <= Date.now()) {
-        session.clear();
-        setUser(null);
-        setBooting(false);
-        return;
-      }
-    } catch {
-      session.clear();
-      setUser(null);
-      setBooting(false);
-      return;
-    }
+    // Verificar sesión activa vía cookie HttpOnly (no hay token en sessionStorage)
     authApi.me()
       .then((response) => {
         const currentUser = getResponseUser(response);
@@ -63,10 +48,8 @@ export function AuthProvider({ children }) {
   const login = useCallback(async (email, password) => {
     const body = getResponseBody(await authApi.login({ email, password }));
     const currentUser = getResponseUser(body);
-    if (typeof body.token !== 'string' || !body.token) {
-      throw new Error('El backend no devolvió un token válido.');
-    }
-    session.setToken(body.token);
+    // El backend establece la cookie HttpOnly automáticamente (withCredentials).
+    // El access token en body es opcional para transición; no lo persistimos.
     session.setUser(currentUser);
     setUser(currentUser);
     return currentUser;

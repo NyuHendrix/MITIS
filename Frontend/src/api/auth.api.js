@@ -27,6 +27,8 @@ export const authApi = {
     if (env.useMocks) { await delay(80); return { user: mockUsers[0] }; }
     return httpClient.get('/auth/me');
   },
-  // TODO(RF-02): el backend no expone POST /auth/logout; el cierre es local.
-  logout: async () => undefined
+  logout: async () => {
+    if (env.useMocks) { await delay(60); return { mensaje: 'Sesión cerrada.' }; }
+    return httpClient.post('/auth/logout');
+  }
 };
