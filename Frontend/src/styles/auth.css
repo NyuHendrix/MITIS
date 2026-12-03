@@ -64,6 +64,7 @@
 .auth-mobile-chip { display:none; }
 .auth-split__form { width:min(420px,80%); margin:auto; display:grid; gap:16px; }
 .auth-split__form h1 { font-size:40px; }
+.auth-login__shiny-title { font-size: inherit; line-height: inherit; }
 .auth-split__form > div:first-child p { color:var(--auth-secondary); }
 .auth-split__form .auth-forgot { justify-self:end; }
 .auth-account { text-align:center; color:var(--auth-secondary); font-size:13px; }

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import PlanCard from '../../components/landing/PlanCard.jsx';
+import PixelCard from '../../components/PixelCard.jsx';
 import LandingHeader from '../../components/landing/LandingHeader.jsx';
 import LandingFooter from '../../components/landing/LandingFooter.jsx';
 import { PLANS, FAQ_ITEMS } from '../../data/landingData.js';
@@ -69,13 +70,29 @@ export default function PlansPage() {
 
         <section className="plans-grid" role="radiogroup" aria-label="Seleccionar plan">
           {PLANS.map((plan) => (
-            <PlanCard
+            <PixelCard
               key={plan.slug}
-              plan={plan}
-              yearly={yearly}
-              selected={selectedPlan === plan.slug}
-              onSelect={selectPlan}
-            />
+              className="plan-card-pixels"
+              theme="light"
+              colors={['#345d40', '#7fa383', '#d9e3da']}
+              glowColor="#7fa383"
+              gap={9}
+              speed={28}
+              pixelSize={2}
+              origin="pointer"
+              revealDuration={800}
+              trigger="hover"
+              intro={false}
+              noFocus
+              style={{ width: '100%', height: '100%', minHeight: 450 }}
+            >
+              <PlanCard
+                plan={plan}
+                yearly={yearly}
+                selected={selectedPlan === plan.slug}
+                onSelect={selectPlan}
+              />
+            </PixelCard>
           ))}
         </section>
 

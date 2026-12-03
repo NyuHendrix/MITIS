@@ -10,7 +10,21 @@ import ContentShelf from '../../components/landing/ContentShelf.jsx';
 import DetailDialog from '../../components/landing/DetailDialog.jsx';
 import LandingHeader from '../../components/landing/LandingHeader.jsx';
 import LandingFooter from '../../components/landing/LandingFooter.jsx';
+import AccordionGallery from '../../components/AccordionGallery.jsx';
 import { COLLECTIONS, CATALOG_ITEMS, getItemsBySlugs } from '../../data/landingData.js';
+import breidyImage from '../../img/chatBot.jpeg';
+import invoiceImage from '../../img/screen-1.png';
+import marginImage from '../../img/screen-2.png';
+import reportsImage from '../../img/screen-3.png';
+import privacyImage from '../../img/screen-4.png';
+
+const GALLERY_ITEMS = [
+  { image: breidyImage, label: 'Breidy · Asistente IA', alt: 'Asistente Breidy de MITIS' },
+  { image: invoiceImage, label: 'Lector de facturas', alt: 'Módulo lector de facturas electrónicas' },
+  { image: marginImage, label: 'Análisis de margen', alt: 'Módulo de análisis de margen' },
+  { image: reportsImage, label: 'Narrador de reportes', alt: 'Módulo narrador de reportes' },
+  { image: privacyImage, label: 'Protección de datos', alt: 'Módulo de cumplimiento y protección de datos' }
+];
 
 export default function LandingPage() {
   const [dialogItem, setDialogItem] = useState(null);
@@ -27,6 +41,27 @@ export default function LandingPage() {
       <LandingHeader />
       <main id="main-content">
         <HeroCarousel />
+
+        <section className="land-gallery" aria-labelledby="gallery-title">
+          <div className="land-gallery__head">
+            <h2 id="gallery-title">Herramientas para operar con más calma</h2>
+            <p>Explora algunas de las capacidades que reúnen tus datos, automatización y análisis.</p>
+          </div>
+          <div className="land-gallery__content">
+            <AccordionGallery
+              items={GALLERY_ITEMS}
+              defaultIndex={0}
+              accentColor="#c8e2d0"
+              overlayColor="#15231c"
+              height={380}
+              gap={12}
+              radius={18}
+              expandRatio={0.48}
+              className="land-gallery__accordion"
+              ariaLabel="Galería visual de herramientas MITIS"
+            />
+          </div>
+        </section>
 
         <ContentShelf
           title="Populares"
