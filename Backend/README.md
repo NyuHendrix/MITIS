@@ -24,3 +24,27 @@ PostgreSQL y los secretos de Supabase deben mantenerse fuera del repositorio.
 La migracion crea el esquema desde cero o adapta el esquema legado conservando
 sus datos. `supabase/seed.sql` es solo para desarrollo local y no se ejecuta con
 `db push`.
+
+## Pagos sandbox
+
+Instala las dependencias y configura las variables descritas en `.env.example`.
+
+```powershell
+Push-Location Backend
+npm install
+Pop-Location
+```
+
+- Stripe: crea una cuenta sandbox, obtén `sk_test_*` en Developers > API keys y usa
+  un webhook endpoint temporal con `stripe listen --forward-to localhost:3000/api/payments/stripe/webhook`.
+- PayPal: crea cuentas Sandbox en PayPal Developer, usa el Client ID/Secret de tu app
+  sandbox y registra el webhook apuntando a `http://tu-tunel/api/payments/paypal/webhook`.
+- El frontend usa `VITE_PAYPAL_CLIENT_ID` solamente para cargar el SDK de sandbox.
+- Nunca expongas `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
+  `PAYPAL_CLIENT_SECRET` o `PAYPAL_WEBHOOK_ID` en variables `VITE_*`.
+
+Ejecuta la migración antes de probar:
+
+```powershell
+npx supabase@latest db reset
+```

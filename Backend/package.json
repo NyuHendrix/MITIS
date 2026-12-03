@@ -25,7 +25,8 @@
     "jsonwebtoken": "9.0.3",
     "mysql2": "^3.24.6",
     "pg": "8.23.1",
-    "sequelize": "^6.37.8"
+    "sequelize": "^6.37.8",
+    "stripe": "20.1.2"
   },
   "devDependencies": {
     "eslint": "^10.15.0",

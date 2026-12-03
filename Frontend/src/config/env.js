@@ -5,6 +5,8 @@
  */
 const env = {
   apiUrl: import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1',
+  paymentsApiUrl: import.meta.env.VITE_PAYMENTS_API_URL || 'http://localhost:3000/api',
+  paypalClientId: import.meta.env.VITE_PAYPAL_CLIENT_ID || '',
   useMocks: import.meta.env.VITE_USE_MOCKS === 'true'
 };
 

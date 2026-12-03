@@ -4,8 +4,9 @@
  */
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Search } from 'lucide-react';
+import { Search, Sun, Moon } from 'lucide-react';
 import PillNav from '../PillNav.jsx';
+import { useTheme } from '../../hooks/useTheme.js';
 import mitisLogo from '../../img/MITIS-Logo.jpeg';
 
 const NAV_LINKS = [
@@ -24,6 +25,7 @@ export default function LandingHeader() {
   const [compact, setCompact] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const { isDark, toggleTheme } = useTheme();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -53,16 +55,18 @@ export default function LandingHeader() {
           items={NAV_LINKS}
           activeHref={location.pathname}
           linkComponent={RouterLink}
-          theme="light"
+          theme={isDark ? 'dark' : 'light'}
           layout="split"
           size="md"
           surface="glass"
           itemStyle="plain"
           hoverEffect="fill"
           indicator="dot"
-          highlightColor="#d9e3da"
-          highlightTextColor="#1c3125"
-          textColor="#314b39"
+          {...(!isDark && {
+            highlightColor: '#d9e3da',
+            highlightTextColor: '#1c3125',
+            textColor: '#314b39'
+          })}
           collapse={compact ? 'always' : 'auto'}
           openMenuLabel="Abrir menú"
           closeMenuLabel="Cerrar menú"
@@ -71,6 +75,14 @@ export default function LandingHeader() {
         />
 
         <div className="land-header__actions">
+          <button
+            type="button"
+            className="land-header__icon-btn land-header__theme-btn"
+            aria-label={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+            onClick={toggleTheme}
+          >
+            {isDark ? <Sun size={20} /> : <Moon size={20} />}
+          </button>
           <button
             type="button"
             className="land-header__icon-btn"
