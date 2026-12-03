@@ -2,7 +2,7 @@
 
 ## Base de datos Supabase
 
-El esquema PostgreSQL versionado vive en [`supabase/migrations`](../supabase/migrations).
+El esquema PostgreSQL versionado vive en [`supabase/migrations`](supabase/migrations).
 Incluye las entidades del sistema, aislamiento multi-tenant mediante RLS, bitacoras,
 gobernanza de datos y el bucket privado de reportes. El diccionario de datos, el
 diagrama entidad-relacion y los pasos de despliegue estan en
@@ -11,11 +11,13 @@ diagrama entidad-relacion y los pasos de despliegue estan en
 Para validar y desplegar:
 
 ```powershell
+Push-Location Backend
 npx supabase@latest start
 npx supabase@latest db reset
-Push-Location Backend; npm test; Pop-Location
+npm test
 npx supabase@latest link --project-ref <project-ref>
 npx supabase@latest db push --remote
+Pop-Location
 ```
 
 El CLI v3 solo aplica cambios remotos cuando se indica `--remote`; usa una
@@ -46,5 +48,7 @@ Pop-Location
 Ejecuta la migración antes de probar:
 
 ```powershell
+Push-Location Backend
 npx supabase@latest db reset
+Pop-Location
 ```

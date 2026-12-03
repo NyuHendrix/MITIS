@@ -1,8 +1,8 @@
 # Base de datos MITIS
 
 PostgreSQL es el modelo persistente del sistema. La migración versionada se
-encuentra en [`supabase/migrations`](../../supabase/migrations) y los datos de
-prueba reproducibles en [`supabase/seed.sql`](../../supabase/seed.sql).
+encuentra en [`supabase/migrations`](../supabase/migrations) y los datos de
+prueba reproducibles en [`supabase/seed.sql`](../supabase/seed.sql).
 
 ## Diagrama entidad-relacion
 
@@ -327,9 +327,11 @@ ya existen.
 Con Docker Desktop instalado y ejecutandose:
 
 ```powershell
+Push-Location Backend
 npx supabase@latest start
 npx supabase@latest db reset
-Push-Location Backend; npm test; Pop-Location
+npm test
+Pop-Location
 ```
 
 `db reset` aplica la migracion y despues carga `supabase/seed.sql`, que contiene
@@ -344,8 +346,10 @@ Para un proyecto remoto, autentica el CLI con un token de alcance limitado y
 revisa siempre el destino:
 
 ```powershell
+Push-Location Backend
 npx supabase@latest db push --dry-run --remote=<project-ref>
 npx supabase@latest db push --remote=<project-ref>
+Pop-Location
 ```
 
 En CLI v3, `--remote` es necesario para un destino alojado. La confirmacion

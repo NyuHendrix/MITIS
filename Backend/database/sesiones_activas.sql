@@ -1,5 +1,5 @@
 -- Tabla de sesiones activas para autenticación con cookies opacas HttpOnly
--- Requisito: RNF-06, seguridad-authentication skill
+-- Requisito: RNF-06; referencia: ../docs/security-authentication.md
 
 CREATE TABLE IF NOT EXISTS sesiones_activas (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
