@@ -1354,6 +1354,108 @@
   overflow: hidden;
 }
 
+/* ---------- Dark mode ---------- */
+.dark .land-header {
+  background: rgba(31, 48, 39, 0.82);
+}
+
+.dark .land-header--scrolled {
+  background: rgba(31, 48, 39, 0.96);
+  border-bottom-color: color-mix(in srgb, var(--warm-gray) 20%, transparent);
+}
+
+.dark .land-header__icon-btn:hover,
+.dark .land-header__menu-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+}
+
+.dark .catalog-card {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid color-mix(in srgb, var(--warm-gray) 12%, transparent);
+}
+
+.dark .land-trust__grid article {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid color-mix(in srgb, var(--warm-gray) 12%, transparent);
+}
+
+.dark .content-shelf__arrow {
+  background: rgba(45, 74, 58, 0.9);
+  color: var(--ink);
+}
+
+.dark .search-field__control {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: color-mix(in srgb, var(--warm-gray) 30%, transparent);
+}
+
+.dark .explore-filters button {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: color-mix(in srgb, var(--warm-gray) 30%, transparent);
+}
+
+.dark .plans-cycle {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.dark .plan-card {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: color-mix(in srgb, var(--warm-gray) 12%, transparent);
+}
+
+.dark .plan-card--recommended {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.dark .plan-card-pixels .plan-card {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.dark .plans-faq__item {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.dark .detail-highlights {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.dark .detail-related__card {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.dark .detail-dialog__close {
+  background: rgba(31, 48, 39, 0.85);
+  color: var(--ink);
+}
+
+.dark .modal-overlay {
+  background: rgba(12, 26, 18, 0.65);
+}
+
+.dark .land-promo,
+.dark .land-footer {
+  background: #14261B;
+  color: rgba(242, 245, 241, 0.88);
+}
+
+.dark .land-promo__content p,
+.dark .land-footer__brand p {
+  color: rgba(242, 245, 241, 0.75);
+}
+
+.dark .land-footer__legal {
+  color: rgba(242, 245, 241, 0.55);
+}
+
+.dark .land-footer__links a:hover {
+  color: #fff;
+}
+
+.dark .land-cookies__option {
+  border-color: color-mix(in srgb, var(--warm-gray) 20%, transparent);
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1024px) {
   .land-footer__inner {

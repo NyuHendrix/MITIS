@@ -122,7 +122,7 @@ export default function PlansPage() {
           </div>
           <p className="plans-legal">
             Al suscribirte aceptas los <Link to="/terminos">Términos</Link> y la <Link to="/privacidad">Política de Privacidad</Link>.
-            No se procesa pago sin una integración real de pasarela.
+            Los pagos de prueba se realizan desde <Link to="/checkout">Checkout</Link>.
           </p>
         </section>
       </main>

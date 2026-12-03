@@ -6,6 +6,7 @@ const cookieParser = require('cookie-parser');
 const env = require('./config/env');
 const routes = require('./routes');
 const errorHandler = require('./middlewares/errorHandler');
+const { router: paymentRoutes, stripeWebhook } = require('./routes/payment.routes');
 
 const app = express();
 
@@ -56,9 +57,6 @@ app.use(cors({
   credentials: true,
 }));
 
-app.use(express.json({ limit: '1mb' }));
-app.use(cookieParser());
-
 // Rate limiting: auth más restrictivo
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -82,6 +80,12 @@ const limiter = rateLimit({
 });
 app.use(limiter);
 
+// Stripe requiere el cuerpo sin procesar para verificar la firma.
+app.post('/api/payments/stripe/webhook', express.raw({ type: 'application/json' }), stripeWebhook);
+
+app.use(express.json({ limit: '1mb' }));
+app.use(cookieParser());
+
 // Cache-Control para APIs autenticadas
 app.use('/api', (req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
@@ -90,6 +94,7 @@ app.use('/api', (req, res, next) => {
 
 app.use('/api/v1', routes);
 app.use('/api', routes);
+app.use('/api', paymentRoutes);
 app.use(errorHandler);
 
 app.listen(env.port, () => {
