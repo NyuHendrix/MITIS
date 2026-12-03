@@ -1,140 +1,73 @@
-# Red de Agentes MITIS
+# Agentes backend de MITIS
 
-MITIS opera una red de agentes especializados coordinados por **Breidy**. Cada agente resuelve un dominio específico del negocio y se alimenta exclusivamente de los datos disponibles en el tenant; ningún agente genera información fuera de la base de datos, los documentos cargados o el contexto operativo autorizado.
+Los agentes se implementan en `src/services/agentes/` y se exponen mediante
+`POST /api/v1/agentes/ejecutar`. No seleccionan ni llaman a proveedores de IA:
+Breidy usa reglas deterministas y los análisis leen PostgreSQL directamente.
+La columna heredada `agentes.proveedor_ia` es metadato de compatibilidad; no
+configura ni enruta llamadas.
 
----
+## Agentes disponibles
 
-## 1. Breidy — Orquestador de consultas
+| Agente | Rol permitido | Acción | Entrada principal / resultado |
+|---|---|---|---|
+| `breidy` | admin, analista, vendedor, auditor | `interpretar` | Pregunta y fechas opcionales; reconoce una intención y delega. |
+| `analista_margenes` | admin | `analizar` | Periodo; margen bruto por producto usando costos guardados en cada venta. |
+| `analista_reportes` | admin, vendedor | `resumen` | Periodo; totales y desglose de ventas por producto y canal. Respuesta JSON, no PDF. |
+| `lector_facturas` | analista | `validar` | Factura ya estructurada; revisa consistencia aritmética. No extrae archivos ni la registra. |
+| `chat_documentos` | admin, analista, vendedor, auditor | `consultar` | Pregunta; declara que no hay documentos indexados hasta integrar un repositorio RAG. |
+| `generador_multimedia` | admin | `generar_resumen` | Periodo; devuelve indicadores y series para que el cliente construya una visualización. |
+| `asistente_soporte` | vendedor | `responder` | Pregunta; responde temas frecuentes o recomienda escalar a una persona. |
+| `cumplimiento` | auditor | `consultar_estado` | `usuario_id` o `finalidad`; consulta consentimientos del tenant autenticado, solo lectura. |
+| `asistente_contable` | admin | `cierre_preliminar`, `alcance` | Borrador basado en ventas/costos existentes o inventario de capacidades y faltantes. |
 
-**Rol:** Intermediario entre el lenguaje natural del usuario y las consultas deterministas del sistema. Breidy no responde de memoria ni inventa cifras; solo interpreta la intención, extrae parámetros y delega la ejecución al motor de datos.
+`vendedor` corresponde al rol de cliente mostrado en la matriz de agentes. La
+organización y el usuario siempre se toman de la sesión verificada, no de los
+parámetros enviados por el cliente.
 
-**Intenciones que enruta:**
+## Ejemplo de llamada
 
-| Intención | Descripción |
-|-----------|-------------|
-| `ventas_por_periodo` | Total y cantidad de ventas agrupadas por día en un rango de fechas. |
-| `productos_mas_vendidos` | Ranking de productos por unidades vendidas e ingreso total. |
-| `margen_por_producto` | Margen unitario y porcentual por producto. |
-| `ventas_por_vendedor` | Desempeño de vendedores en un periodo. |
-| `tendencia_mensual` | Evolución mensual de ventas para un año dado. |
+```json
+{
+  "agente": "asistente_contable",
+  "accion": "cierre_preliminar",
+  "parametros": {
+    "desde": "2026-01-01",
+    "hasta": "2026-01-31"
+  }
+}
+```
 
-**Política de "no inventar datos":**
+Consulta los agentes disponibles en `GET /api/v1/agentes`. Cada ejecución
+válida, rechazada o fallida queda en `bitacora_agente`; la bitácora guarda el
+código de agente y la acción, no el texto completo de la pregunta ni datos de
+factura. Las operaciones de negocio son de solo lectura.
 
-- Siempre devuelve una estructura JSON con `intencion` y `parametros`.
-- Si no puede interpretar la consulta, cae a modo determinista y pide reformular.
-- La respuesta final incluye `evidence_json` con la fuente real de los datos (tablas de PostgreSQL).
-- Nunca genera totales, promedios o proyecciones que no provengan de una consulta ejecutada contra la base de datos.
+## Alcance del asistente contable
 
----
+El asistente prepara un **borrador**, no ejerce como contador público autorizado
+(CPA). En el esquema actual solo hay ventas y costos unitarios capturados en
+ellas: puede sumar ingresos, costos directos conocidos, margen bruto conocido y
+señalar costos faltantes. No puede afirmar utilidad neta ni preparar estados
+financieros legales.
 
-## 2. Lector de facturas
+No se implementan libro diario/mayor, partida doble, compras y gastos,
+inventarios, cuentas por cobrar/pagar, bancos, nómina, activos/depreciación,
+impuestos por transacción, declaraciones ni presentación ante Hacienda.
+Tampoco emite dictámenes, certificaciones, auditorías o firmas profesionales.
+Estas tareas requieren datos contables que hoy no existen en la base y revisión
+y aprobación de un CPA habilitado en la jurisdicción aplicable. Toda respuesta
+de cierre marca `revision_profesional_requerida: true`.
 
-**Rol:** Extrae información estructurada de archivos de facturas o comprobantes para enriquecer el registro de compras/ventas.
+## Integraciones aún no disponibles
 
-**Consultas/tareas:**
+- Facturas: falta carga de archivos, OCR/XML confiable y almacenamiento de
+  compras; el agente valida únicamente el objeto estructurado recibido.
+- Documentos: falta repositorio autorizado, extracción, indexación y citas de
+  fragmentos internos.
+- Reportes: falta generación y almacenamiento de PDF.
+- Multimedia: se entrega JSON para representación; no se genera una imagen.
+- Asistente contable: hacen falta libros contables, gastos, pagos, bancos,
+  nómina, activos, inventarios y configuración fiscal para ampliar su alcance.
 
-- Identificar emisor, receptor, número de factura, fecha y monto total.
-- Detectar líneas de producto/servicio y sus montos.
-- Validar consistencia con el catálogo de productos registrado.
-- Reportar discrepancias entre el documento y las ventas cargadas.
-
----
-
-## 3. Analista de margen
-
-**Rol:** Evalúa la rentabilidad de los productos comparando precio de venta contra costo unitario.
-
-**Consultas/tareas:**
-
-- Calcular margen unitario y porcentual por producto.
-- Listar productos con margen negativo o bajo.
-- Comparar márgenes entre categorías o periodos.
-- Generar alertas cuando un producto cae por debajo del umbral de rentabilidad definido.
-
----
-
-## 4. Narrador de reportes
-
-**Rol:** Transforma tablas e indicadores en narrativa clara para que el usuario comprenda el estado del negocio sin analizar hojas de datos.
-
-**Consultas/tareas:**
-
-- Resumir resultados de ventas del mes o trimestre.
-- Describir tendencias, picos y caídas en lenguaje natural.
-- Explicar el desempeño por vendedor o producto.
-- Generar borradores de informes ejecutivos con base en datos verificados.
-
----
-
-## 5. Chat con documentos
-
-**Rol:** Permite hacer preguntas sobre documentos cargados en el sistema (contratos, políticas, facturas, manuales) y obtiene respuestas basadas únicamente en su contenido.
-
-**Consultas/tareas:**
-
-- Responder preguntas puntuales citando el fragmento fuente.
-- Resumir secciones específicas de un documento.
-- Comparar cláusulas o términos entre archivos.
-- Indicar cuando una pregunta no puede responderse con el documento proporcionado.
-
----
-
-## 6. Asistente de soporte
-
-**Rol:** Guía al usuario en el uso de la plataforma, resuelve dudas operativas y orienta sobre flujos comunes.
-
-**Consultas/tareas:**
-
-- Explicar cómo cargar un CSV, crear un producto o invitar usuarios.
-- Indicar los pasos para revocar consentimiento o solicitar una exportación.
-- Resolver dudas sobre roles y permisos.
-- Escalar a soporte humano cuando la consulta excede su alcance.
-
----
-
-## 7. Cumplimiento
-
-**Rol:** Asistente de gobernanza de datos personales bajo la Ley N.º 8968 de Costa Rica.
-
-**Consultas/tareas:**
-
-- Verificar si un usuario tiene consentimiento vigente para una finalidad.
-- Registrar otorgamiento o revocación de consentimientos.
-- Ejecutar el flujo de baja con anonimización de datos personales.
-- Informar al usuario sobre sus derechos ARCO y el estado de sus solicitudes.
-
----
-
-## 8. Mapeo de CSV
-
-**Rol:** Facilita la carga masiva de ventas sugiriendo la correspondencia entre columnas del archivo CSV y los campos del sistema.
-
-**Consultas/tareas:**
-
-- Leer encabezados del archivo CSV subido.
-- Sugerir mapeo de columnas (fecha, producto, cantidad, total, vendedor).
-- Detectar formatos de fecha o separadores inconsistentes.
-- Previsualizar filas antes de la importación definitiva.
-
----
-
-## 9. Pulso sereno
-
-**Rol:** Agente de monitoreo operativo que presenta un resumen sereno del estado actual del negocio.
-
-**Consultas/tareas:**
-
-- Mostrar indicadores clave del día, semana o mes.
-- Alertar sobre anomalías suaves (caídas de ventas, productos sin movimiento).
-- Resumir la actividad reciente de importaciones, consultas y auditoría.
-- Ofrecer recomendaciones de próximos pasos basadas en datos reales.
-
----
-
-## Principios generales de la red
-
-- **Determinismo primero:** toda cifra mostrada proviene de una consulta ejecutada sobre PostgreSQL.
-- **Aislamiento por tenant:** cada agente filtra por `organizacion_id` del JWT.
-- **Trazabilidad:** las ejecuciones de agentes quedan registradas en auditoría.
-- **Límites éticos:** un agente indica claramente cuando no cuenta con datos suficientes o cuando una acción requiere consentimiento del titular.
-
+No se envían preguntas, datos personales ni ventas a APIs externas desde estos
+agentes.
