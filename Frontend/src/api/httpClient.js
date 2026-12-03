@@ -30,11 +30,12 @@ httpClient.interceptors.response.use(
       onSessionExpired();
     }
     const message = err.response?.data?.message
+      || err.response?.data?.mensaje
       || 'Algo no salió como esperábamos. Inténtalo de nuevo.';
     return Promise.reject(Object.assign(new Error(message), {
       status: err.response?.status,
       code: err.response?.data?.code,
-      details: err.response?.data?.details
+      details: err.response?.data?.details || err.response?.data?.detalles
     }));
   }
 );

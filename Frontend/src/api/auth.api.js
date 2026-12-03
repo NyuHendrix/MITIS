@@ -8,10 +8,18 @@ import env from '../config/env.js';
 import mockUsers from '../services/mocks/users.js';
 
 const delay = (ms = 180) => new Promise((resolve) => setTimeout(resolve, ms));
+const DEMO_ADMIN_PASSWORD = 'MitisDemo2026!';
+export const demoAdminCredentials = Object.freeze({
+  email: 'ana@cafecentral.cr',
+  password: DEMO_ADMIN_PASSWORD
+});
 
 function mockAuth(payload = {}) {
-  const role = payload.role || 'admin';
-  const user = mockUsers.find((item) => item.role === role) || mockUsers[0];
+  const email = String(payload.email || '').trim().toLowerCase();
+  const user = mockUsers.find((item) => item.email.toLowerCase() === email);
+  if (!user || user.role !== 'admin' || payload.password !== DEMO_ADMIN_PASSWORD) {
+    throw new Error('Correo o contraseña incorrectos.');
+  }
   return { token: `demo.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }))}.mitis`, user };
 }
 
@@ -20,7 +28,19 @@ export const authApi = {
     if (env.useMocks) { await delay(); return mockAuth(payload); }
     return httpClient.post('/auth/login', payload);
   },
-  register: (payload) => env.useMocks ? delay().then(() => ({ ok: true })) : httpClient.post('/auth/register', payload),
+  register: (payload) => {
+    if (env.useMocks) return delay().then(() => ({ ok: true }));
+    return httpClient.post('/auth/register', {
+      email: payload.email,
+      password: payload.password,
+      organization: payload.organization,
+      taxId: payload.taxId,
+      termsAccepted: payload.terms,
+      privacyAccepted: payload.privacy,
+      aiRecommendations: payload.ai,
+      monthlyReport: payload.monthlyReport
+    });
+  },
   forgotPassword: (payload) => env.useMocks ? delay().then(() => ({ ok: true })) : httpClient.post('/auth/forgot-password', payload),
   resetPassword: (payload) => env.useMocks ? delay().then(() => ({ ok: true })) : httpClient.post('/auth/reset-password', payload),
   me: async () => {

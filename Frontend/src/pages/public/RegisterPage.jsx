@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Building2, Check, Eye, EyeOff, Mail, ShieldCheck, UserRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, Check, ExternalLink, Eye, EyeOff, FileText, Mail, ShieldCheck, UserRound } from 'lucide-react';
 import { authApi } from '../../api/auth.api.js';
 import AuthFooter from '../../components/auth/AuthFooter.jsx';
 
@@ -13,7 +13,7 @@ export default function RegisterPage() {
   const [form, setForm] = useState({
     organization: '', fullName: '', email: '', password: '', confirmation: '',
     taxId: '', activity: 'Cafetería', channels: ['SINPE Móvil'], regime: 'Simplificado',
-    terms: false, privacy: false, ai: true, monthlyReport: false
+    terms: false, privacy: false, ai: false, monthlyReport: false
   });
 
   const strength = [
@@ -49,7 +49,11 @@ export default function RegisterPage() {
       await authApi.register(form);
       navigate('/contrasena-actualizada', { replace: true, state: { registration: true, email: form.email, organization: form.organization } });
     } catch (caught) {
-      setError(caught.message || 'No pudimos crear tu cuenta. Inténtalo de nuevo.');
+      setError(
+        (Array.isArray(caught.details) && caught.details.join(' '))
+        || caught.message
+        || 'No pudimos crear tu cuenta. Inténtalo de nuevo.'
+      );
     } finally {
       setBusy(false);
     }
@@ -98,8 +102,12 @@ export default function RegisterPage() {
               <span className="auth-eyebrow">PRIVACIDAD</span>
               <h1>Tus datos te pertenecen</h1>
               <p className="auth-lead">Control total sobre tu información y tus agentes.</p>
-              <label className="auth-check"><input type="checkbox" checked={form.terms} onChange={(e) => update('terms', e.target.checked)} /><span>He leído y acepto los <Link to="/terminos">Términos</Link>.</span></label>
-              <label className="auth-check"><input type="checkbox" checked={form.privacy} onChange={(e) => update('privacy', e.target.checked)} /><span>Acepto la <Link to="/privacidad">Política de Privacidad</Link>.</span></label>
+              <div className="auth-legal-documents" aria-label="Documentos legales">
+                <Link className="auth-legal-button" to="/terminos"><FileText size={18} /><span>Términos y condiciones</span><ExternalLink size={16} /></Link>
+                <Link className="auth-legal-button" to="/privacidad"><ShieldCheck size={18} /><span>Política de privacidad</span><ExternalLink size={16} /></Link>
+              </div>
+              <label className="auth-check"><input type="checkbox" checked={form.terms} onChange={(e) => update('terms', e.target.checked)} /><span>He leído y acepto los Términos y condiciones.</span></label>
+              <label className="auth-check"><input type="checkbox" checked={form.privacy} onChange={(e) => update('privacy', e.target.checked)} /><span>He leído y acepto la Política de privacidad.</span></label>
               <label className="auth-switch-row"><span><strong>Análisis con Breidy IA</strong><small>Permitir recomendaciones sobre tus datos</small></span><input type="checkbox" checked={form.ai} onChange={(e) => update('ai', e.target.checked)} /><i /></label>
               <label className="auth-switch-row"><span><strong>Informe mensual opcional</strong><small>Resumen tranquilo enviado por correo</small></span><input type="checkbox" checked={form.monthlyReport} onChange={(e) => update('monthlyReport', e.target.checked)} /><i /></label>
               <div className="auth-control-card"><ShieldCheck size={22} /><div><strong>Control total en tus manos</strong><span>Puedes cambiar estos permisos desde la privacidad de tu cuenta.</span></div></div>

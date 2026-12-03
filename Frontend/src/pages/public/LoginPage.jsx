@@ -11,6 +11,8 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { COPY } from '../../config/copy.es.js';
 import AuthFooter from '../../components/auth/AuthFooter.jsx';
 import ShinyText from '../../components/ShinyText.jsx';
+import env from '../../config/env.js';
+import { demoAdminCredentials } from '../../api/auth.api.js';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -79,6 +81,7 @@ export default function LoginPage() {
             </div>
             {errors.form && <div className="auth-alert" role="alert">No pudimos verificar tus datos. Revisa el correo y la contraseña e inténtalo de nuevo.</div>}
             <AuthFields form={form} setForm={setForm} errors={errors} showPassword={showPassword} setShowPassword={setShowPassword} />
+            {env.useMocks && <DemoCredentials />}
             <Link className="auth-forgot" to="/recuperar">¿Olvidaste tu contraseña?</Link>
             <button className="auth-primary" type="submit" disabled={busy}>{busy ? COPY.loadingShort : 'Iniciar sesión'} <ArrowRight size={18} /></button>
             <p className="auth-account">¿Aún no tienes cuenta? <Link to="/registro">Crear una cuenta</Link></p>
@@ -92,6 +95,7 @@ export default function LoginPage() {
             <img src="/src/img/MITIS-Logo.jpeg" alt="MITIS" className="auth-logo" />
             {errors.form && <div className="auth-alert" role="alert">No pudimos verificar tus datos. Revisa el correo y la contraseña e inténtalo de nuevo.</div>}
             <AuthFields form={form} setForm={setForm} errors={errors} showPassword={showPassword} setShowPassword={setShowPassword} userLabel />
+            {env.useMocks && <DemoCredentials />}
             <Link className="auth-forgot" to="/recuperar">¿Olvidaste tu contraseña?</Link>
             <button className="auth-primary" type="submit" disabled={busy}>{busy ? COPY.loadingShort : 'Iniciar Sesión'} <ArrowRight size={18} /></button>
             <p className="auth-jungle__seal"><ShieldCheck size={14} /> Pura Vida Data Security · Costa Rica</p>
@@ -100,6 +104,16 @@ export default function LoginPage() {
       )}
       <AuthFooter compact />
     </main>
+  );
+}
+
+function DemoCredentials() {
+  return (
+    <p className="auth-demo-note">
+      <strong>Cuenta demo de administrador</strong><br />
+      Correo: <code>{demoAdminCredentials.email}</code><br />
+      Contraseña: <code>{demoAdminCredentials.password}</code>
+    </p>
   );
 }
 

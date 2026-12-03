@@ -32,6 +32,29 @@ Respuesta de error estándar:
 
 ## 1. Autenticación
 
+### `POST /auth/register`
+
+Crea una organización y su cuenta administradora. Es obligatorio aceptar los términos y la política de privacidad. Las preferencias de IA e informe mensual son opcionales.
+
+**Body:**
+
+```json
+{
+  "email": "usuario@empresa.com",
+  "password": "contraseñaSegura123",
+  "organization": "Comercio S.A.",
+  "taxId": "3-101-123456",
+  "termsAccepted": true,
+  "privacyAccepted": true,
+  "aiRecommendations": false,
+  "monthlyReport": false
+}
+```
+
+**Respuesta `201 Created`:** devuelve `ok: true` y los datos públicos de la cuenta.
+
+**Errores:** `400` para datos inválidos y `409` si el correo o la identificación legal ya están registrados.
+
 ### `POST /auth/login`
 
 Inicia sesión y devuelve un token JWT.
