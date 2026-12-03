@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { HERO_SLIDES } from '../../data/landingData.js';
+import StrokeText from '../StrokeText.jsx';
 
 const INTERVAL_MS = 7000;
 const TRANSITION_MS = 500;
@@ -95,7 +96,19 @@ export default function HeroCarousel() {
 
       <div className="hero-carousel__content">
         <span className="hero-carousel__eyebrow">{slide.subtitle}</span>
-        <h1>{slide.title}</h1>
+        <h1 className="hero-carousel__title">
+          <StrokeText
+            key={slide.id}
+            text={slide.title}
+            strokeColor="#c8e2d0"
+            fillColor="#fff"
+            fontSize={64}
+            fontWeight={700}
+            letterSpacing={-2}
+            drawDuration={1.4}
+            stagger={0.025}
+          />
+        </h1>
         <p>{slide.description}</p>
         <Link className="btn btn--primary" to={slide.ctaLink}>{slide.cta}</Link>
       </div>

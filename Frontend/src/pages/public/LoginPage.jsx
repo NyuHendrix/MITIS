@@ -10,6 +10,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { COPY } from '../../config/copy.es.js';
 import AuthFooter from '../../components/auth/AuthFooter.jsx';
+import ShinyText from '../../components/ShinyText.jsx';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -63,7 +64,17 @@ export default function LoginPage() {
           <form className="auth-split__form" onSubmit={onSubmit} noValidate>
             <div>
               <span className="auth-eyebrow">CUIDADO DE CUENTA</span>
-              <h1>Bienvenido de nuevo</h1>
+              <h1>
+                <ShinyText
+                  text="Bienvenido de nuevo"
+                  color="#243c2c"
+                  shineColor="#8eae93"
+                  speed={2.8}
+                  shineWidth={26}
+                  trigger="view"
+                  className="auth-login__shiny-title"
+                />
+              </h1>
               <p>Ingresa a tu espacio sereno.</p>
             </div>
             {errors.form && <div className="auth-alert" role="alert">No pudimos verificar tus datos. Revisa el correo y la contraseña e inténtalo de nuevo.</div>}
