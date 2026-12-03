@@ -1,0 +1,139 @@
+const db = require('../config/db');
+const agentes = require('../services/agentes/registro');
+
+function crearError(mensaje, status) {
+  const error = new Error(mensaje);
+  error.status = status;
+  return error;
+}
+
+async function registrarEjecucion({
+  organizacionId,
+  usuarioId,
+  agenteId,
+  agenteCodigo,
+  accion,
+  resultado,
+  duracionMs,
+}) {
+  await db.query(
+    `INSERT INTO bitacora_agente (
+       organizacion_id, id_agente, usuario_id, entrada_resumen,
+       salida_resumen, resultado, duracion_ms
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      organizacionId,
+      agenteId,
+      usuarioId,
+      `${agenteCodigo}:${accion}`,
+      resultado === 'correcto' ? 'Ejecución completada.' : 'Ejecución no completada.',
+      resultado,
+      Math.min(duracionMs, 2147483647),
+    ]
+  );
+}
+
+async function ejecutar({ codigo, accion, parametros, usuario, profundidad = 0 }) {
+  if (profundidad > 1) {
+    throw crearError('La delegación entre agentes excedió el límite permitido.', 400);
+  }
+  const definicion = agentes[codigo];
+  if (!definicion) throw crearError('Agente no encontrado.', 404);
+
+  const { rows } = await db.query(
+    'SELECT id_agente FROM agentes WHERE codigo = $1 AND activo = true',
+    [codigo]
+  );
+  if (!rows[0]) throw crearError('Agente no disponible.', 404);
+
+  const inicio = Date.now();
+  if (!definicion.roles.includes(usuario.rol)) {
+    await registrarEjecucion({
+      organizacionId: usuario.organizacion_id,
+      usuarioId: usuario.id,
+      agenteId: rows[0].id_agente,
+      agenteCodigo: codigo,
+      accion,
+      resultado: 'rechazado',
+      duracionMs: Date.now() - inicio,
+    });
+    throw crearError('Su rol no tiene permiso para ejecutar este agente.', 403);
+  }
+
+  let salida;
+  try {
+    salida = await definicion.servicio.ejecutar({
+      organizacionId: usuario.organizacion_id,
+      usuarioId: usuario.id,
+      accion,
+      parametros,
+    });
+  } catch (error) {
+    await registrarEjecucion({
+      organizacionId: usuario.organizacion_id,
+      usuarioId: usuario.id,
+      agenteId: rows[0].id_agente,
+      agenteCodigo: codigo,
+      accion,
+      resultado: error.status === 400 || error.status === 403 ? 'rechazado' : 'error',
+      duracionMs: Date.now() - inicio,
+    });
+    throw error;
+  }
+
+  await registrarEjecucion({
+    organizacionId: usuario.organizacion_id,
+    usuarioId: usuario.id,
+    agenteId: rows[0].id_agente,
+    agenteCodigo: codigo,
+    accion,
+    resultado: 'correcto',
+    duracionMs: Date.now() - inicio,
+  });
+
+  if (!salida.delegacion) return salida;
+
+  const respuesta = await ejecutar({
+    ...salida.delegacion,
+    usuario,
+    profundidad: profundidad + 1,
+  });
+  return {
+    agente: codigo,
+    intencion: salida.intencion,
+    delegacion: salida.delegacion.agente,
+    respuesta,
+  };
+}
+
+async function listar(req, res, next) {
+  try {
+    const disponibles = Object.entries(agentes).map(([codigo, definicion]) => ({
+      codigo,
+      nombre: definicion.nombre,
+      proposito: definicion.proposito,
+      roles_permitidos: definicion.roles,
+    }));
+    return res.json(disponibles);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function ejecutarAgente(req, res, next) {
+  try {
+    const { agente, accion, parametros = {} } = req.body;
+    const resultado = await ejecutar({
+      codigo: agente,
+      accion,
+      parametros,
+      usuario: req.usuario,
+    });
+    return res.json(resultado);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+module.exports = { listar, ejecutarAgente };
