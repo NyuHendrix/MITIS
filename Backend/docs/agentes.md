@@ -45,29 +45,35 @@ factura. Las operaciones de negocio son de solo lectura.
 ## Alcance del asistente contable
 
 El asistente prepara un **borrador**, no ejerce como contador público autorizado
-(CPA). En el esquema actual solo hay ventas y costos unitarios capturados en
-ellas: puede sumar ingresos, costos directos conocidos, margen bruto conocido y
-señalar costos faltantes. No puede afirmar utilidad neta ni preparar estados
-financieros legales.
+(CPA). Puede sumar ingresos, costos directos conocidos y margen bruto conocido
+de ventas; además, lee el balance de comprobación de los asientos contabilizados
+en el periodo y señala costos faltantes. Presenta ventas y asientos por
+separado; no los suma ni concilia automáticamente. No puede afirmar utilidad
+neta ni preparar estados financieros legales.
 
-No se implementan libro diario/mayor, partida doble, compras y gastos,
-inventarios, cuentas por cobrar/pagar, bancos, nómina, activos/depreciación,
-impuestos por transacción, declaraciones ni presentación ante Hacienda.
-Tampoco emite dictámenes, certificaciones, auditorías o firmas profesionales.
-Estas tareas requieren datos contables que hoy no existen en la base y revisión
-y aprobación de un CPA habilitado en la jurisdicción aplicable. Toda respuesta
-de cierre marca `revision_profesional_requerida: true`.
+La migración `20261203200142_add_accounting_core_tables.sql` incorpora
+configuración, periodos, plan de cuentas, terceros, impuestos, comprobantes,
+asientos de partida doble, pagos, movimientos bancarios, activos,
+depreciaciones, nómina y declaraciones. Todavía faltan endpoints y procesos
+para alimentar/revisar todos esos registros; el esquema no calcula por sí solo
+impuestos, planillas, depreciaciones ni saldos por cobrar/pagar.
+
+El agente no presenta declaraciones, no firma estados financieros ni emite
+dictámenes, certificaciones o auditorías. Esas tareas requieren datos completos
+y revisión/aprobación de un CPA habilitado en la jurisdicción aplicable. Toda
+respuesta de cierre marca `revision_profesional_requerida: true`.
 
 ## Integraciones aún no disponibles
 
-- Facturas: falta carga de archivos, OCR/XML confiable y almacenamiento de
-  compras; el agente valida únicamente el objeto estructurado recibido.
+- Facturas: falta carga de archivos, OCR/XML confiable y flujo de aprobacion;
+  el agente valida únicamente el objeto estructurado recibido.
 - Documentos: falta repositorio autorizado, extracción, indexación y citas de
   fragmentos internos.
 - Reportes: falta generación y almacenamiento de PDF.
 - Multimedia: se entrega JSON para representación; no se genera una imagen.
-- Asistente contable: hacen falta libros contables, gastos, pagos, bancos,
-  nómina, activos, inventarios y configuración fiscal para ampliar su alcance.
+- Asistente contable: las tablas ya estan creadas, pero faltan flujos de captura,
+  contabilizacion, conciliacion y calculo fiscal/nómina para usarlas de extremo
+  a extremo.
 
 No se envían preguntas, datos personales ni ventas a APIs externas desde estos
 agentes.

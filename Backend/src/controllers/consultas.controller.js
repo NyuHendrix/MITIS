@@ -1,5 +1,4 @@
 const breidy = require('../services/agentes/breidy');
-const { TONO_SERENO } = require('../config/constants');
 
 async function consultar(req, res, next) {
   try {

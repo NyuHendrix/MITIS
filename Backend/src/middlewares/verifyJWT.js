@@ -83,7 +83,7 @@ const verifyJWT = async (req, res, next) => {
     };
     req.sessionId = session.sessionId;
     next();
-  } catch (err) {
+  } catch {
     return res.status(401).json({ mensaje: 'El token es inválido o ha expirado.' });
   }
 };

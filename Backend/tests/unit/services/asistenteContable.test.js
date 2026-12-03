@@ -9,14 +9,23 @@ describe('Asistente contable', () => {
   beforeEach(() => db.query.mockReset());
 
   test('calcula un cierre bruto preliminar y señala costos faltantes', async () => {
-    db.query.mockResolvedValue({
-      rows: [{
-        cantidad_ventas: '3',
-        ingresos_registrados: '1000.00',
-        costo_directo_conocido: '400.00',
-        ventas_sin_costo: '1',
-      }],
-    });
+    db.query.mockImplementation(async (sql) => (
+      sql.includes('SELECT COUNT(*) AS cantidad_ventas')
+        ? {
+          rows: [{
+            cantidad_ventas: '3',
+            ingresos_registrados: '1000.00',
+            costo_directo_conocido: '400.00',
+            ventas_sin_costo: '1',
+          }],
+        }
+        : {
+          rows: [
+            { codigo: '1000', nombre: 'Caja', tipo: 'activo', naturaleza: 'deudora', debe: '100', haber: '0' },
+            { codigo: '4000', nombre: 'Ingresos', tipo: 'ingreso', naturaleza: 'acreedora', debe: '0', haber: '100' },
+          ],
+        }
+    ));
 
     const cierre = await asistenteContable.ejecutar({
       organizacionId: '26fa0e0a-3730-4708-a7f9-26266a9bd6c2',
@@ -31,6 +40,8 @@ describe('Asistente contable', () => {
       ventas_sin_costo: 1,
     });
     expect(cierre.revision_profesional_requerida).toBe(true);
+    expect(cierre.balance_contable.balanceado).toBe(true);
+    expect(cierre.balance_contable.cuentas).toHaveLength(2);
     expect(db.query.mock.calls[0][1]).toEqual([
       '26fa0e0a-3730-4708-a7f9-26266a9bd6c2',
       '2026-01-01',

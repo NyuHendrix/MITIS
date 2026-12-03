@@ -180,6 +180,50 @@ Auth sin duplicar identidades. El trigger de alta requiere `organizacion_id` y
 `rol` en `raw_app_meta_data`, que solo debe establecer un proceso de servidor
 confiable; reutiliza el hash de contrasena de Supabase Auth para el login MITIS.
 
+## Esquema contable
+
+La migracion
+[`20261203200142_add_accounting_core_tables.sql`](../supabase/migrations/20261203200142_add_accounting_core_tables.sql)
+agrega un modelo multi-tenant para el libro mayor y los documentos que respaldan
+un cierre. Todas las tablas llevan `organizacion_id`; las relaciones usan claves
+compuestas para impedir referencias entre organizaciones.
+
+| Tabla | Columnas principales |
+|---|---|
+| `contabilidad_configuracion` | `pais`, `moneda_funcional`, `base_contable`, `mes_inicio_fiscal`, `zona_horaria`, `creado_por`. |
+| `contabilidad_periodos` | `anio_fiscal`, `numero_periodo`, `fecha_inicio`, `fecha_fin`, `estado`, `cerrado_por`, `cerrado_en`. |
+| `contabilidad_cuentas` | `codigo`, `nombre`, `tipo`, `naturaleza`, `cuenta_padre_id`, `permite_movimientos`, `activa`. |
+| `contabilidad_terceros` | `tipo`, `nombre_legal`, `tipo_identificacion`, `identificacion`, `correo`, `telefono`, `codigo_pais`, `activo`. |
+| `contabilidad_impuestos` | `codigo`, `nombre`, `jurisdiccion`, `tipo`, `tasa_porcentual`, `vigente_desde`, `vigente_hasta`, `activo`. Las tasas se configuran; la migracion no presume tasas legales vigentes. |
+| `contabilidad_documentos` | `tercero_id`, `periodo_id`, `tipo`, `numero`, `clave_fiscal`, fechas de documento/vencimiento, `moneda`, `tipo_cambio`, subtotal, descuento, impuesto, total, `estado`, hash SHA-256, `creado_por`, `revisado_por`. |
+| `contabilidad_lineas_documento` | `documento_id`, `cuenta_id`, `impuesto_id`, `descripcion`, `cantidad`, `precio_unitario`, `descuento`, `base_imponible`, `monto_impuesto`, `total_linea` generado. |
+| `contabilidad_asientos` | `periodo_id`, `documento_id`, `numero`, `fecha_asiento`, `tipo`, `descripcion`, `estado`, `reversa_de_id`, `creado_por`, `contabilizado_por`, `contabilizado_en`. |
+| `contabilidad_lineas_asiento` | `asiento_id`, `numero_linea`, `cuenta_id`, `tercero_id`, `debe`, `haber`, `moneda`, `tipo_cambio`, `monto_moneda_extranjera`. |
+| `contabilidad_cuentas_bancarias` | `cuenta_contable_id`, `institucion`, `alias`, `referencia_enmascarada`, `moneda`, `activa`. No almacena credenciales bancarias. |
+| `contabilidad_movimientos_bancarios` | `cuenta_bancaria_id`, `fecha_movimiento`, `referencia_externa`, `descripcion`, `monto`, `moneda`, `estado_conciliacion`, `asiento_id`. |
+| `contabilidad_pagos` | `documento_id`, cuenta/movimiento bancario opcionales, `fecha_pago`, `monto`, `moneda`, `tipo_cambio`, `metodo`, `referencia`, `creado_por`. |
+| `contabilidad_activos_fijos` | cuentas de activo/depreciacion/gasto, tercero, `codigo`, fechas de adquisicion/disposicion, costo, valor residual, vida util, metodo y moneda. |
+| `contabilidad_depreciaciones` | `activo_id`, `periodo_id`, `asiento_id`, fechas, monto y monto acumulado. |
+| `contabilidad_nomina_periodos` | `periodo_id`, `fecha_pago`, `estado`, `moneda`, `creado_por`, `aprobado_por`. |
+| `contabilidad_nomina_detalle` | `nomina_periodo_id`, `empleado_id`, monto bruto, deducciones, aportes patronales, neto y componentes JSON. Su acceso queda limitado al rol admin. |
+| `contabilidad_declaraciones_fiscales` | periodo e impuesto, version, base, impuesto, creditos, saldo, fecha limite, estado y referencias de presentacion/aprobacion. No presenta declaraciones. |
+
+Todas las tablas contables tienen RLS habilitado, revocan acceso a `anon` y
+exigen rol de la misma organizacion para usuarios autenticados. Admin puede
+escribir; admin, analista y auditor pueden leer los registros contables
+generales. Identificaciones de terceros y referencias de cuentas bancarias solo
+son visibles a admin/auditor; el detalle de nomina queda limitado a admin.
+Asientos contabilizados son inmutables y deben balancear en un periodo abierto;
+no se puede cerrar un periodo con asientos en borrador. Los documentos
+contabilizados deben cuadrar con sus lineas y quedan inmutables. Las pruebas
+pgTAP de esquema, aislamiento y balance estan en
+[`supabase/tests/accounting_core_schema_test.sql`](../supabase/tests/accounting_core_schema_test.sql).
+
+El esquema es una base para captura e integracion, no agrega procesos de
+ingestion ni reglas de impuestos, nomina o presentacion. El asistente contable
+lee el balance de comprobacion contabilizado y lo muestra separado de las
+ventas operativas hasta que exista una conciliacion explicita.
+
 ## Diccionario de datos
 
 | Tabla | Campo | Tipo / clave | Proposito |

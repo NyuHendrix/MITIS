@@ -9,18 +9,17 @@ const ventaModel = {
                  ON p.id = v.producto_id AND p.organizacion_id = v.organizacion_id
                WHERE v.organizacion_id = $1`;
     const params = [organizacionId];
-    let idx = 2;
 
     if (desde) {
-      sql += ` AND v.fecha >= $${idx++}`;
+      sql += ` AND v.fecha >= $${params.length + 1}`;
       params.push(desde);
     }
     if (hasta) {
-      sql += ` AND v.fecha <= $${idx++}`;
+      sql += ` AND v.fecha <= $${params.length + 1}`;
       params.push(hasta);
     }
     if (productoId) {
-      sql += ` AND v.producto_id = $${idx++}`;
+      sql += ` AND v.producto_id = $${params.length + 1}`;
       params.push(productoId);
     }
     sql += ' ORDER BY v.fecha DESC';
