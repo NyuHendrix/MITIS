@@ -93,7 +93,7 @@ async function stripeWebhook(req, res) {
   let event;
   try {
     event = stripe.webhooks.constructEvent(req.body, req.headers['stripe-signature'], env.stripeWebhookSecret);
-  } catch (err) {
+  } catch {
     return res.status(400).json({ mensaje: 'Firma de Stripe inválida.' });
   }
 
