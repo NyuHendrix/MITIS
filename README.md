@@ -47,7 +47,8 @@ proyectoFinal/
 ├── Frontend/          # React 18 + Vite. Dashboard, agentes y reportes
 ├── Backend/
 │   ├── src/           # API, modelos, controladores, middlewares, agentes
-│   ├── database/      # Schema, RLS, triggers y seeds SQL
+│   ├── database/      # Scripts SQL complementarios
+│   ├── supabase/      # Configuracion, migraciones y seed local
 │   ├── docs/          # Documentación técnica (API, seguridad, agentes, n8n, gobernanza)
 │   └── n8n/           # Workflows versionados en JSON
 └── README.md
@@ -59,8 +60,9 @@ proyectoFinal/
 
 ### 1. Base de datos
 ```bash
-cd Backend/database
-psql -U tu_usuario -d mitis -f schema.sql -f rls.sql -f triggers.sql -f seed.sql
+cd Backend
+npx supabase@latest start
+npx supabase@latest db reset
 ```
 
 ### 2. Backend
