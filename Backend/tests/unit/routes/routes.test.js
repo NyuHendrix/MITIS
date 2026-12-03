@@ -14,6 +14,10 @@ const routes = require('../../../src/routes');
 const userId = 'c0d8c477-8168-4ed1-87e7-e1a5d6eeb011';
 const organizationId = '26fa0e0a-3730-4708-a7f9-26266a9bd6c2';
 const productId = '0b516297-77c1-4a81-9a02-ae4a5a1a1eed';
+const registrationClient = {
+  query: jest.fn(),
+  release: jest.fn(),
+};
 
 const app = express();
 app.use(express.json());
@@ -30,6 +34,9 @@ function makeToken(overrides = {}) {
 describe('API routes', () => {
   beforeEach(() => {
     db.query.mockReset();
+    db.getClient.mockReset();
+    registrationClient.query.mockReset();
+    registrationClient.release.mockReset();
   });
 
   test('protects business routes when the bearer token is missing', async () => {
@@ -120,5 +127,65 @@ describe('API routes', () => {
     expect(response.body.user.password_hash).toBeUndefined();
     expect(db.query.mock.calls[0][0]).toContain('JOIN roles r ON r.id_rol = u.id_rol');
     expect(jwt.verify(response.body.token, env.jwtSecret).organizacion_id).toBe(organizationId);
+  });
+
+  test('registers a new organization and records required and optional consents atomically', async () => {
+    db.getClient.mockResolvedValue(registrationClient);
+    registrationClient.query.mockImplementation((query) => {
+      if (query.includes('SELECT id_rol FROM roles')) return { rows: [{ id_rol: 1 }] };
+      if (query.includes('INSERT INTO organizaciones')) return { rows: [{ id: organizationId }] };
+      if (query.includes('INSERT INTO usuarios')) {
+        return { rows: [{ id: userId, organizacion_id: organizationId, email: 'new@example.com' }] };
+      }
+      return { rows: [] };
+    });
+
+    const response = await request(app)
+      .post('/api/v1/auth/register')
+      .send({
+        email: 'NEW@example.com',
+        password: 'strong-pass-123',
+        organization: 'Café Central',
+        termsAccepted: true,
+        privacyAccepted: true,
+        aiRecommendations: false,
+        monthlyReport: true,
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.user).toMatchObject({
+      id: userId,
+      email: 'new@example.com',
+      role: 'admin',
+      organizacion_id: organizationId,
+    });
+    expect(registrationClient.query).toHaveBeenCalledWith('BEGIN');
+    expect(registrationClient.query).toHaveBeenCalledWith('COMMIT');
+    expect(registrationClient.query).not.toHaveBeenCalledWith('ROLLBACK');
+    const consentCalls = registrationClient.query.mock.calls.filter(([query]) =>
+      query.includes('INSERT INTO consentimientos')
+    );
+    expect(consentCalls.map(([, params]) => [params[2], params[5]])).toEqual([
+      ['terms', true],
+      ['privacy', true],
+      ['ai_recommendations', false],
+      ['monthly_report', true],
+    ]);
+    expect(registrationClient.release).toHaveBeenCalledTimes(1);
+  });
+
+  test('requires acceptance of both legal documents before creating an account', async () => {
+    const response = await request(app)
+      .post('/api/v1/auth/register')
+      .send({
+        email: 'new@example.com',
+        password: 'strong-pass-123',
+        organization: 'Café Central',
+        termsAccepted: true,
+        privacyAccepted: false,
+      });
+
+    expect(response.status).toBe(400);
+    expect(db.getClient).not.toHaveBeenCalled();
   });
 });

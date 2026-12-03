@@ -6,7 +6,7 @@ const db = require('../config/db');
 const env = require('../config/env');
 const validate = require('../middlewares/validate');
 const verifyJWT = require('../middlewares/verifyJWT');
-const { comparePassword, DUMMY_PASSWORD_HASH } = require('../utils/passwordHash');
+const { comparePassword, DUMMY_PASSWORD_HASH, hashPassword } = require('../utils/passwordHash');
 
 const router = express.Router();
 const SESSION_MAX_AGE_MS = 8 * 60 * 60 * 1000;
@@ -60,6 +60,17 @@ const loginSchema = Joi.object({
   password: Joi.string().min(1).max(128).required(),
 });
 
+const registerSchema = Joi.object({
+  email: Joi.string().email({ tlds: { allow: false } }).trim().lowercase().required(),
+  password: Joi.string().min(8).max(128).required(),
+  organization: Joi.string().trim().min(2).max(150).required(),
+  taxId: Joi.string().trim().max(40).allow('', null).optional(),
+  termsAccepted: Joi.boolean().valid(true).required(),
+  privacyAccepted: Joi.boolean().valid(true).required(),
+  aiRecommendations: Joi.boolean().default(false),
+  monthlyReport: Joi.boolean().default(false),
+});
+
 function publicUser(user) {
   return {
     id: user.id,
@@ -69,6 +80,70 @@ function publicUser(user) {
     organizacion_id: user.organizacion_id,
   };
 }
+
+router.post('/register', validate(registerSchema), async (req, res) => {
+  const {
+    email, password, organization, taxId, aiRecommendations, monthlyReport,
+  } = req.body;
+  const passwordHash = await hashPassword(password);
+  const client = await db.getClient();
+
+  try {
+    await client.query('BEGIN');
+    const roleResult = await client.query(
+      'SELECT id_rol FROM roles WHERE codigo = $1',
+      ['admin']
+    );
+    if (!roleResult.rows[0]) {
+      throw new Error('No se encontró el rol de administrador requerido para el registro.');
+    }
+
+    const organizationResult = await client.query(
+      `INSERT INTO organizaciones (nombre, identificacion_legal)
+       VALUES ($1, NULLIF($2, ''))
+       RETURNING id`,
+      [organization, taxId || null]
+    );
+    const organizationId = organizationResult.rows[0].id;
+
+    const userResult = await client.query(
+      `INSERT INTO usuarios (organizacion_id, id_rol, email, password_hash)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, organizacion_id, email`,
+      [organizationId, roleResult.rows[0].id_rol, email, passwordHash]
+    );
+    const user = { ...userResult.rows[0], rol: 'admin' };
+    const consentRecords = [
+      ['terms', 'Aceptación de términos y condiciones', true],
+      ['privacy', 'Aceptación de política de privacidad', true],
+      ['ai_recommendations', 'Recomendaciones de Breidy IA', aiRecommendations],
+      ['monthly_report', 'Informe mensual por correo', monthlyReport],
+    ];
+
+    for (const [type, purpose, granted] of consentRecords) {
+      await client.query(
+        `INSERT INTO consentimientos
+          (organizacion_id, usuario_id, tipo, finalidad, version_terminos, otorgado)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [organizationId, user.id, type, purpose, '1.0', granted]
+      );
+    }
+
+    await client.query('COMMIT');
+    return res.status(201).json({ ok: true, user: publicUser(user) });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error.code === '23505' && error.constraint === 'usuarios_email_lower_uidx') {
+      return res.status(409).json({ mensaje: 'Ya existe una cuenta con ese correo electrónico.' });
+    }
+    if (error.code === '23505' && error.constraint === 'organizaciones_identificacion_legal_key') {
+      return res.status(409).json({ mensaje: 'Ya existe una organización con esa identificación legal.' });
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+});
 
 router.post('/login', validate(loginSchema), async (req, res) => {
   const email = req.body.email;
