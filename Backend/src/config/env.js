@@ -14,6 +14,8 @@ module.exports = {
   frontendUrl: process.env.FRONTEND_URL || process.env.FRONTEND_ORIGIN || 'http://localhost:5173',
   databaseUrl: process.env.DATABASE_URL,
   dbSsl: process.env.DB_SSL === 'true',
+  supabaseUrl: process.env.SUPABASE_URL,
+  supabaseAnonKey: process.env.SUPABASE_ANON_KEY,
   stripeSecretKey: process.env.STRIPE_SECRET_KEY,
   stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
   paypalClientId: process.env.PAYPAL_CLIENT_ID,

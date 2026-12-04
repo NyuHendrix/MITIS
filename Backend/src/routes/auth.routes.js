@@ -71,21 +71,62 @@ const registerSchema = Joi.object({
   monthlyReport: Joi.boolean().default(false),
 });
 
-function publicUser(user) {
+const googleExchangeSchema = Joi.object({
+  accessToken: Joi.string().min(20).max(8192).required(),
+});
+
+const googleRegisterSchema = Joi.object({
+  accessToken: Joi.string().min(20).max(8192).required(),
+  organization: Joi.string().trim().min(2).max(150).required(),
+  taxId: Joi.string().trim().max(40).allow('', null).optional(),
+  termsAccepted: Joi.boolean().valid(true).required(),
+  privacyAccepted: Joi.boolean().valid(true).required(),
+  aiRecommendations: Joi.boolean().default(false),
+  monthlyReport: Joi.boolean().default(false),
+});
+
+function authError(status, code, message) {
+  return Object.assign(new Error(message), { status, code });
+}
+
+async function getGoogleIdentity(accessToken) {
+  if (!env.supabaseUrl || !env.supabaseAnonKey) {
+    throw authError(503, 'GOOGLE_AUTH_NOT_CONFIGURED', 'El acceso con Google no está configurado en el servidor.');
+  }
+
+  let response;
+  try {
+    response = await fetch(`${env.supabaseUrl.replace(/\/+$/, '')}/auth/v1/user`, {
+      headers: {
+        apikey: env.supabaseAnonKey,
+        Authorization: `Bearer ${accessToken}`,
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch {
+    throw authError(502, 'SUPABASE_AUTH_UNAVAILABLE', 'No pudimos verificar la cuenta con Supabase. Inténtalo de nuevo.');
+  }
+
+  if (!response.ok) {
+    throw authError(401, 'GOOGLE_AUTH_INVALID', 'La sesión de Google expiró o no es válida. Vuelve a intentarlo.');
+  }
+
+  const identity = await response.json();
+  const providers = identity.app_metadata?.providers;
+  const isGoogleIdentity = identity.app_metadata?.provider === 'google'
+    || (Array.isArray(providers) && providers.includes('google'));
+
+  if (!identity.id || !identity.email || !identity.email_confirmed_at || !isGoogleIdentity) {
+    throw authError(401, 'GOOGLE_IDENTITY_UNVERIFIED', 'Google debe verificar el correo antes de crear o vincular la cuenta.');
+  }
+
   return {
-    id: user.id,
-    email: user.email,
-    rol: user.rol,
-    role: user.rol,
-    organizacion_id: user.organizacion_id,
+    id: identity.id,
+    email: identity.email.trim().toLowerCase(),
   };
 }
 
-router.post('/register', validate(registerSchema), async (req, res) => {
-  const {
-    email, password, organization, taxId, aiRecommendations, monthlyReport,
-  } = req.body;
-  const passwordHash = await hashPassword(password);
+async function createAccount({ email, passwordHash, organization, taxId, aiRecommendations, monthlyReport, authUserId = null }) {
   const client = await db.getClient();
 
   try {
@@ -107,10 +148,10 @@ router.post('/register', validate(registerSchema), async (req, res) => {
     const organizationId = organizationResult.rows[0].id;
 
     const userResult = await client.query(
-      `INSERT INTO usuarios (organizacion_id, id_rol, email, password_hash)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO usuarios (organizacion_id, id_rol, auth_user_id, email, password_hash)
+       VALUES ($1, $2, $3, $4, $5)
        RETURNING id, organizacion_id, email`,
-      [organizationId, roleResult.rows[0].id_rol, email, passwordHash]
+      [organizationId, roleResult.rows[0].id_rol, authUserId, email, passwordHash]
     );
     const user = { ...userResult.rows[0], rol: 'admin' };
     const consentRecords = [
@@ -130,18 +171,143 @@ router.post('/register', validate(registerSchema), async (req, res) => {
     }
 
     await client.query('COMMIT');
-    return res.status(201).json({ ok: true, user: publicUser(user) });
+    return user;
   } catch (error) {
     await client.query('ROLLBACK');
-    if (error.code === '23505' && error.constraint === 'usuarios_email_lower_uidx') {
-      return res.status(409).json({ mensaje: 'Ya existe una cuenta con ese correo electrónico.' });
-    }
-    if (error.code === '23505' && error.constraint === 'organizaciones_identificacion_legal_key') {
-      return res.status(409).json({ mensaje: 'Ya existe una organización con esa identificación legal.' });
-    }
     throw error;
   } finally {
     client.release();
+  }
+}
+
+function registrationConflict(error) {
+  if (error.code === '23505' && error.constraint === 'usuarios_email_lower_uidx') {
+    return 'Ya existe una cuenta con ese correo electrónico.';
+  }
+  if (error.code === '23505' && error.constraint === 'organizaciones_identificacion_legal_key') {
+    return 'Ya existe una organización con esa identificación legal.';
+  }
+  if (error.code === '23505' && error.constraint === 'usuarios_auth_user_id_uidx') {
+    return 'Esta cuenta de Google ya está vinculada a otro usuario.';
+  }
+  return null;
+}
+
+async function issueSession(user, req, res) {
+  const sessionId = await crearSesion(user, req);
+  setSessionCookie(res, sessionId);
+  const accessToken = jwt.sign(
+    { id: user.id, organizacion_id: user.organizacion_id, rol: user.rol },
+    env.jwtSecret,
+    { expiresIn: '15m', algorithm: 'HS256' }
+  );
+  const authenticatedUser = publicUser(user);
+  return { token: accessToken, user: authenticatedUser, usuario: authenticatedUser };
+}
+
+function publicUser(user) {
+  return {
+    id: user.id,
+    email: user.email,
+    rol: user.rol,
+    role: user.rol,
+    organizacion_id: user.organizacion_id,
+  };
+}
+
+router.post('/register', validate(registerSchema), async (req, res) => {
+  const { email, password, organization, taxId, aiRecommendations, monthlyReport } = req.body;
+  try {
+    const user = await createAccount({
+      email,
+      passwordHash: await hashPassword(password),
+      organization,
+      taxId,
+      aiRecommendations,
+      monthlyReport,
+    });
+    return res.status(201).json({ ok: true, user: publicUser(user) });
+  } catch (error) {
+    const conflict = registrationConflict(error);
+    if (conflict) return res.status(409).json({ mensaje: conflict });
+    throw error;
+  }
+});
+
+router.post('/oauth/google', validate(googleExchangeSchema), async (req, res, next) => {
+  try {
+    const identity = await getGoogleIdentity(req.body.accessToken);
+    const { rows } = await db.query(
+      `SELECT u.id, u.organizacion_id, u.email, u.auth_user_id, r.codigo AS rol
+       FROM usuarios u
+       JOIN roles r ON r.id_rol = u.id_rol
+       WHERE u.auth_user_id = $1 OR LOWER(u.email) = $2
+       LIMIT 2`,
+      [identity.id, identity.email]
+    );
+
+    if (rows.length === 0) {
+      return res.status(409).json({
+        code: 'REGISTRATION_REQUIRED',
+        mensaje: 'Completa los datos de tu comercio para crear la cuenta.',
+      });
+    }
+    if (rows.length !== 1) {
+      return res.status(409).json({ code: 'GOOGLE_ACCOUNT_CONFLICT', mensaje: 'No se pudo vincular esta cuenta de Google.' });
+    }
+
+    let user = rows[0];
+    if (user.email.toLowerCase() !== identity.email) {
+      return res.status(409).json({ code: 'GOOGLE_EMAIL_MISMATCH', mensaje: 'El correo de Google no coincide con el correo de esta cuenta.' });
+    }
+    if (user.auth_user_id && user.auth_user_id !== identity.id) {
+      return res.status(409).json({ code: 'GOOGLE_ACCOUNT_CONFLICT', mensaje: 'Esta cuenta local ya está vinculada a otra identidad.' });
+    }
+    if (!user.auth_user_id) {
+      const linked = await db.query(
+        `UPDATE usuarios
+         SET auth_user_id = $1, actualizado_en = now()
+         WHERE id = $2 AND (auth_user_id IS NULL OR auth_user_id = $1)
+         RETURNING id, organizacion_id, email`,
+        [identity.id, user.id]
+      );
+      if (!linked.rows[0]) {
+        return res.status(409).json({ code: 'GOOGLE_ACCOUNT_CONFLICT', mensaje: 'Esta cuenta local ya está vinculada a otra identidad.' });
+      }
+      user = { ...user, ...linked.rows[0] };
+    }
+
+    return res.json(await issueSession(user, req, res));
+  } catch (error) {
+    if (Number.isInteger(error.status)) {
+      return res.status(error.status).json({ code: error.code, mensaje: error.message });
+    }
+    const conflict = registrationConflict(error);
+    if (conflict) return res.status(409).json({ code: 'GOOGLE_ACCOUNT_CONFLICT', mensaje: conflict });
+    return next(error);
+  }
+});
+
+router.post('/oauth/google/register', validate(googleRegisterSchema), async (req, res, next) => {
+  try {
+    const identity = await getGoogleIdentity(req.body.accessToken);
+    const user = await createAccount({
+      email: identity.email,
+      passwordHash: await hashPassword(crypto.randomBytes(32).toString('hex')),
+      organization: req.body.organization,
+      taxId: req.body.taxId,
+      aiRecommendations: req.body.aiRecommendations,
+      monthlyReport: req.body.monthlyReport,
+      authUserId: identity.id,
+    });
+    return res.status(201).json({ ok: true, ...await issueSession(user, req, res) });
+  } catch (error) {
+    const conflict = registrationConflict(error);
+    if (conflict) return res.status(409).json({ code: 'GOOGLE_ACCOUNT_CONFLICT', mensaje: conflict });
+    if (Number.isInteger(error.status)) {
+      return res.status(error.status).json({ code: error.code, mensaje: error.message });
+    }
+    return next(error);
   }
 });
 

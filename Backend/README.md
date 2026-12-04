@@ -27,6 +27,13 @@ La migracion crea el esquema desde cero o adapta el esquema legado conservando
 sus datos. `supabase/seed.sql` es solo para desarrollo local y no se ejecuta con
 `db push`.
 
+El acceso con Google usa Supabase Auth para verificar la identidad y conserva las
+sesiones, roles y API de Express existentes. Configura `SUPABASE_URL` y
+`SUPABASE_ANON_KEY` en el backend junto con `VITE_SUPABASE_*` en el frontend. El
+backend nunca necesita la clave `service_role`. `usuarios.auth_user_id` ya relaciona
+cada cuenta local con `auth.users`, así que Google OAuth no requiere una migración
+destructiva ni cambios a las tablas existentes.
+
 ## Pagos sandbox
 
 Instala las dependencias y configura las variables descritas en `.env.example`.
@@ -44,6 +51,30 @@ Pop-Location
 - El frontend usa `VITE_PAYPAL_CLIENT_ID` solamente para cargar el SDK de sandbox.
 - Nunca expongas `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
   `PAYPAL_CLIENT_SECRET` o `PAYPAL_WEBHOOK_ID` en variables `VITE_*`.
+
+### Instalar y ejecutar Stripe CLI en Windows
+
+En PowerShell instala el CLI con WinGet:
+
+```powershell
+winget install Stripe.StripeCLI
+```
+
+Abre una terminal nueva y verifica que esté disponible:
+
+```powershell
+stripe --version
+stripe login
+```
+
+Con el backend corriendo en el puerto `3000`, inicia el reenvío de webhooks:
+
+```powershell
+stripe listen --forward-to localhost:3000/api/payments/stripe/webhook
+```
+
+Copia el valor `whsec_...` que imprime el comando a `STRIPE_WEBHOOK_SECRET`
+en `Backend/.env`. Mantén este proceso activo durante las pruebas.
 
 Ejecuta la migración antes de probar:
 

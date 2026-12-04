@@ -37,6 +37,8 @@ describe('API routes', () => {
     db.getClient.mockReset();
     registrationClient.query.mockReset();
     registrationClient.release.mockReset();
+    env.supabaseUrl = 'https://mitis-test.supabase.co';
+    env.supabaseAnonKey = 'test-publishable-key';
   });
 
   test('protects business routes when the bearer token is missing', async () => {
@@ -153,6 +155,131 @@ describe('API routes', () => {
     expect(response.body.user.password_hash).toBeUndefined();
     expect(db.query.mock.calls[0][0]).toContain('JOIN roles r ON r.id_rol = u.id_rol');
     expect(jwt.verify(response.body.token, env.jwtSecret).organizacion_id).toBe(organizationId);
+  });
+
+  test('Google login verifies Supabase identity, links an existing account, and issues the Express session', async () => {
+    const supabaseUserId = 'c0d8c477-8168-4ed1-87e7-e1a5d6eeb012';
+    const fetch = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        id: supabaseUserId,
+        email: 'admin@example.com',
+        email_confirmed_at: '2026-12-01T10:00:00Z',
+        app_metadata: { provider: 'google', providers: ['google'] },
+      }),
+    });
+    db.query
+      .mockResolvedValueOnce({
+        rows: [{
+          id: userId,
+          organizacion_id: organizationId,
+          email: 'admin@example.com',
+          auth_user_id: null,
+          rol: 'admin',
+        }],
+      })
+      .mockResolvedValueOnce({
+        rows: [{ id: userId, organizacion_id: organizationId, email: 'admin@example.com' }],
+      })
+      .mockResolvedValueOnce({ rows: [{ id: 'opaque-session-id' }] });
+
+    const response = await request(app)
+      .post('/api/v1/auth/oauth/google')
+      .send({ accessToken: 'a-valid-supabase-access-token-value' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.user).toMatchObject({ id: userId, email: 'admin@example.com', role: 'admin' });
+    expect(response.headers['set-cookie'][0]).toContain('mitis-session=opaque-session-id');
+    expect(fetch).toHaveBeenCalledWith(
+      'https://mitis-test.supabase.co/auth/v1/user',
+      expect.objectContaining({
+        headers: expect.objectContaining({ apikey: 'test-publishable-key' }),
+      })
+    );
+    expect(db.query.mock.calls[1][1]).toEqual([supabaseUserId, userId]);
+    fetch.mockRestore();
+  });
+
+  test('Google registration creates the local tenant and links its Supabase Auth user', async () => {
+    const supabaseUserId = 'c0d8c477-8168-4ed1-87e7-e1a5d6eeb013';
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        id: supabaseUserId,
+        email: 'google@example.com',
+        email_confirmed_at: '2026-12-01T10:00:00Z',
+        app_metadata: { provider: 'google', providers: ['google'] },
+      }),
+    });
+    db.getClient.mockResolvedValue(registrationClient);
+    registrationClient.query.mockImplementation((query) => {
+      if (query.includes('SELECT id_rol FROM roles')) return { rows: [{ id_rol: 1 }] };
+      if (query.includes('INSERT INTO organizaciones')) return { rows: [{ id: organizationId }] };
+      if (query.includes('INSERT INTO usuarios')) {
+        return { rows: [{ id: userId, organizacion_id: organizationId, email: 'google@example.com' }] };
+      }
+      return { rows: [] };
+    });
+    db.query.mockResolvedValue({ rows: [{ id: 'opaque-session-id' }] });
+
+    const response = await request(app)
+      .post('/api/v1/auth/oauth/google/register')
+      .send({
+        accessToken: 'a-valid-supabase-access-token-value',
+        organization: 'Café Central',
+        termsAccepted: true,
+        privacyAccepted: true,
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.user.email).toBe('google@example.com');
+    const insert = registrationClient.query.mock.calls.find(([query]) => query.includes('INSERT INTO usuarios'));
+    expect(insert[1][2]).toBe(supabaseUserId);
+    expect(response.headers['set-cookie'][0]).toContain('mitis-session=opaque-session-id');
+    jest.restoreAllMocks();
+  });
+
+  test('Google login rejects unverified identities', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        id: 'c0d8c477-8168-4ed1-87e7-e1a5d6eeb014',
+        email: 'new@example.com',
+        email_confirmed_at: null,
+        app_metadata: { provider: 'google', providers: ['google'] },
+      }),
+    });
+
+    const response = await request(app)
+      .post('/api/v1/auth/oauth/google')
+      .send({ accessToken: 'a-valid-supabase-access-token-value' });
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe('GOOGLE_IDENTITY_UNVERIFIED');
+    expect(db.query).not.toHaveBeenCalled();
+    jest.restoreAllMocks();
+  });
+
+  test('Google login redirects verified users without a local profile to registration', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        id: 'c0d8c477-8168-4ed1-87e7-e1a5d6eeb015',
+        email: 'new@example.com',
+        email_confirmed_at: '2026-12-01T10:00:00Z',
+        app_metadata: { provider: 'google', providers: ['google'] },
+      }),
+    });
+    db.query.mockResolvedValue({ rows: [] });
+
+    const response = await request(app)
+      .post('/api/v1/auth/oauth/google')
+      .send({ accessToken: 'a-valid-supabase-access-token-value' });
+
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('REGISTRATION_REQUIRED');
+    expect(db.getClient).not.toHaveBeenCalled();
+    jest.restoreAllMocks();
   });
 
   test('registers a new organization and records required and optional consents atomically', async () => {

@@ -18,6 +18,7 @@ export const ROUTES = [
   { path: '/login', public: true, layout: 'none', component: lazy(() => import('../pages/public/LoginPage.jsx')) },
   { path: '/ingresar', public: true, layout: 'none', component: lazy(() => import('../pages/public/LoginPage.jsx')) },
   { path: '/registro', public: true, layout: 'none', component: lazy(() => import('../pages/public/RegisterPage.jsx')) },
+  { path: '/auth/callback', public: true, layout: 'none', component: lazy(() => import('../pages/public/GoogleAuthCallbackPage.jsx')) },
   { path: '/recuperar', public: true, layout: 'none', component: lazy(() => import('../pages/public/ForgotPasswordPage.jsx')) },
   { path: '/nueva-contrasena', public: true, layout: 'none', component: lazy(() => import('../pages/public/ResetPasswordPage.jsx')) },
   { path: '/restablecer-contrasena', public: true, layout: 'none', component: lazy(() => import('../pages/public/ResetPasswordPage.jsx')) },
