@@ -2,97 +2,62 @@
  * @module src/components/landing/HeroCarousel
  * @responsibility Hero rotativo con autoavance, controles, teclado y accesibilidad.
  */
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { HERO_SLIDES } from '../../data/landingData.js';
+import FlexCarousel from '../FlexCarousel.jsx';
 import StrokeText from '../StrokeText.jsx';
+import breidyImage from '../../img/chatBot.jpeg';
+import invoiceImage from '../../img/screen-1.png';
+import marginImage from '../../img/screen-2.png';
+import reportsImage from '../../img/screen-3.png';
+import privacyImage from '../../img/screen-4.png';
+import pulseImage from '../../img/screen-5.png';
 
-const INTERVAL_MS = 7000;
-const TRANSITION_MS = 500;
+const HERO_IMAGES = {
+  'breidy-asistente': breidyImage,
+  'lector-facturas': invoiceImage,
+  'analista-margen': marginImage,
+  'narrador-reportes': reportsImage,
+  'cumplimiento-ley8968': privacyImage,
+  'pulso-sereno': pulseImage
+};
+
+const HERO_ITEMS = HERO_SLIDES.map((slide) => ({
+  src: HERO_IMAGES[slide.slug],
+  alt: slide.title,
+  title: slide.title,
+  subtitle: slide.subtitle
+}));
 
 export default function HeroCarousel() {
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
-  const timer = useRef(null);
-  const heroRef = useRef(null);
-
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setReducedMotion(mq.matches);
-    const listener = (e) => setReducedMotion(e.matches);
-    mq.addEventListener?.('change', listener);
-    return () => mq.removeEventListener?.('change', listener);
-  }, []);
-
-  const goTo = useCallback((nextIndex) => {
-    setIndex((nextIndex + HERO_SLIDES.length) % HERO_SLIDES.length);
-  }, []);
-
-  const next = useCallback(() => goTo(index + 1), [goTo, index]);
-  const prev = useCallback(() => goTo(index - 1), [goTo, index]);
-
-  useEffect(() => {
-    if (paused || reducedMotion) return undefined;
-    timer.current = window.setInterval(next, INTERVAL_MS);
-    return () => window.clearInterval(timer.current);
-  }, [paused, reducedMotion, next]);
-
-  useEffect(() => {
-    const onKey = (event) => {
-      if (event.key === 'ArrowRight') { event.preventDefault(); next(); }
-      if (event.key === 'ArrowLeft') { event.preventDefault(); prev(); }
-    };
-    const onFocusIn = () => setPaused(true);
-    const onFocusOut = (event) => {
-      if (!heroRef.current?.contains(event.relatedTarget)) setPaused(false);
-    };
-    const el = heroRef.current;
-    el?.addEventListener('keydown', onKey);
-    el?.addEventListener('focusin', onFocusIn);
-    el?.addEventListener('focusout', onFocusOut);
-    return () => {
-      el?.removeEventListener('keydown', onKey);
-      el?.removeEventListener('focusin', onFocusIn);
-      el?.removeEventListener('focusout', onFocusOut);
-    };
-  }, [next, prev]);
-
   const slide = HERO_SLIDES[index];
+  const image = HERO_IMAGES[slide.slug];
 
   return (
     <section
-      ref={heroRef}
       className="hero-carousel"
-      tabIndex="0"
-      aria-roledescription="carrusel"
       aria-label="Destacados MITIS"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
+      style={{ backgroundImage: `url("${image}")` }}
     >
-      <div className="hero-carousel__slides" aria-live={paused ? 'polite' : 'off'}>
-        {HERO_SLIDES.map((s, i) => (
-          <div
-            key={s.id}
-            className={`hero-carousel__slide ${i === index ? 'hero-carousel__slide--active' : ''}`}
-            aria-hidden={i !== index}
-            style={{
-              opacity: i === index ? 1 : 0,
-              transition: `opacity ${reducedMotion ? '0ms' : `${TRANSITION_MS}ms`} ease`,
-              zIndex: i === index ? 1 : 0
-            }}
-          >
-            <img
-              src={s.image}
-              alt=""
-              loading={i === 0 ? 'eager' : 'lazy'}
-              style={{ objectPosition: s.objectPosition }}
-            />
-            <div className="hero-carousel__veil" />
-          </div>
-        ))}
-      </div>
+      <FlexCarousel
+        items={HERO_ITEMS}
+        className="hero-carousel__visual"
+        preset="liquid"
+        intro="rise"
+        cardHeight={0.42}
+        gap={16}
+        radius={18}
+        fit="landscape"
+        autoplay
+        interval={7}
+        captions={false}
+        focusOnClick={false}
+        captureWheel={false}
+        onChange={setIndex}
+      />
+      <div className="hero-carousel__veil" aria-hidden="true" />
 
       <div className="hero-carousel__content">
         <span className="hero-carousel__eyebrow">{slide.subtitle}</span>
@@ -111,43 +76,8 @@ export default function HeroCarousel() {
         </h1>
         <p>{slide.description}</p>
         <Link className="btn btn--primary" to={slide.ctaLink}>{slide.cta}</Link>
+        <span className="hero-carousel__hint">Arrastra o usa las flechas para explorar</span>
       </div>
-
-      <div className="hero-carousel__controls">
-        <button
-          type="button"
-          className="hero-carousel__arrow"
-          aria-label="Diapositiva anterior"
-          onClick={prev}
-        >
-          <ChevronLeft size={24} />
-        </button>
-        <div className="hero-carousel__dots" role="tablist" aria-label="Seleccionar diapositiva">
-          {HERO_SLIDES.map((s, i) => (
-            <button
-              key={s.id}
-              type="button"
-              role="tab"
-              aria-selected={i === index}
-              aria-label={`Diapositiva ${i + 1} de ${HERO_SLIDES.length}: ${s.title}`}
-              className={i === index ? 'active' : ''}
-              onClick={() => goTo(i)}
-            />
-          ))}
-        </div>
-        <button
-          type="button"
-          className="hero-carousel__arrow"
-          aria-label="Diapositiva siguiente"
-          onClick={next}
-        >
-          <ChevronRight size={24} />
-        </button>
-      </div>
-
-      <span className="sr-only" aria-live="polite">
-        Diapositiva {index + 1} de {HERO_SLIDES.length}: {slide.title}
-      </span>
     </section>
   );
 }
