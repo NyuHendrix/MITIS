@@ -62,6 +62,7 @@ export const ROUTES = [
   { path: '/admin/agentes', layout: 'dashboard', roles: ['admin'], component: lazy(() => import('../pages/admin/AgentsAdminPage.jsx')) },
   { path: '/admin/solicitudes', layout: 'dashboard', roles: ['admin'], component: lazy(() => import('../pages/admin/DataRequestsPage.jsx')) },
   { path: '/admin/automatizaciones', layout: 'dashboard', roles: ['admin'], component: lazy(() => import('../pages/admin/AutomationsPage.jsx')) },
+  { path: '/erp', layout: 'dashboard', roles: ['admin', 'analista', 'vendedor', 'auditor'], component: lazy(() => import('../pages/admin/ErpPage.jsx')) },
   { path: '/automatizaciones', layout: 'dashboard', roles: ['admin'], component: lazy(() => import('../pages/admin/AutomationsPage.jsx')) },
   { path: '/productos-canales', layout: 'dashboard', roles: ['admin', 'collaborator'], component: lazy(() => import('../pages/sales/CatalogPage.jsx')) },
   { path: '/usuarios-roles', layout: 'dashboard', roles: ['admin'], component: lazy(() => import('../pages/admin/UsersPage.jsx')) },

@@ -62,6 +62,7 @@
 .mitis-button { min-height:46px; display:inline-flex; align-items:center; justify-content:center; gap:7px; border-radius:999px; padding:0 15px; font-size:12px; font-weight:600; }
 .mitis-button.primary { background:var(--dash-primary); color:#FBF9F3; }
 .mitis-button.secondary { background:var(--dash-beige); color:var(--dash-ink); }
+.mitis-input { min-width:220px; height:46px; border:1px solid var(--dash-border); border-radius:12px; background:var(--dash-bg); color:var(--dash-ink); padding:0 12px; outline:none; }
 .mitis-admin-hero { min-height:180px; display:flex; align-items:center; justify-content:space-between; border-radius:24px; padding:28px 32px; background:linear-gradient(135deg,#1C3125,#384F43); color:#F6F3E8; overflow:hidden; }
 .mitis-admin-hero h1 { font-family:Newsreader,serif; font-size:38px; }
 .mitis-admin-hero p { color:#C8D6CA; }

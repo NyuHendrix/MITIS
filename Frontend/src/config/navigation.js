@@ -17,6 +17,7 @@ export const NAV_BY_ROLE = Object.freeze({
     { to: '/ventas/cargar', label: 'Cargar CSV', icon: 'upload' },
     { to: '/ventas/historial', label: 'Historial CSV', icon: 'history' },
     { to: '/catalogo', label: 'Catálogo', icon: 'box' },
+    { to: '/erp', label: 'ERP adaptable', icon: 'flow' },
     { to: '/breidy', label: 'Breidy', icon: 'chat' },
     { to: '/agentes', label: 'Agentes', icon: 'spark' },
     { to: '/integraciones', label: 'Integraciones', icon: 'link' },
