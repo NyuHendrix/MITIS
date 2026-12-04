@@ -9,6 +9,7 @@ MITIS es una plataforma operativa diseñada para pequeñas y medianas empresas q
 ## ¿Qué hace?
 
 - 📊 **Gestión de ventas y catálogo** — carga manual, CSV o ingesta automatizada con validación.
+- 🎠 **Landing interactiva** — carrusel de imágenes FlexCarousel de React Bits en el hero, con navegación táctil, teclado y WebGL 2.
 - 🤖 **Asistente inteligente (Breidy)** — consulta tus datos en lenguaje natural; el orquestador traduce a consultas deterministas sobre PostgreSQL.
 - 🧠 **Red de agentes especializados** — lector de facturas, analista de márgenes, narrador de reportes, chat con documentos, cumplimiento legal, mapeo de CSV y pulso operativo.
 - 📑 **Reportes ejecutivos** — generación de reportes periódicos con trazabilidad completa.
@@ -22,7 +23,7 @@ MITIS es una plataforma operativa diseñada para pequeñas y medianas empresas q
 
 | Capa | Tecnología |
 |------|-----------|
-| Frontend | React 18 + Vite |
+| Frontend | React 18 + Vite + React Bits FlexCarousel (OGL/WebGL 2) |
 | Backend | Node.js + Express |
 | Base de datos | PostgreSQL (RLS + triggers de auditoría) |
 | Validación | Joi |
