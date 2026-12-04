@@ -6,7 +6,6 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HERO_SLIDES } from '../../data/landingData.js';
 import FlexCarousel from '../FlexCarousel.jsx';
-import StrokeText from '../StrokeText.jsx';
 import breidyImage from '../../img/chatBot.jpeg';
 import invoiceImage from '../../img/screen-1.png';
 import marginImage from '../../img/screen-2.png';
@@ -33,50 +32,33 @@ const HERO_ITEMS = HERO_SLIDES.map((slide) => ({
 export default function HeroCarousel() {
   const [index, setIndex] = useState(0);
   const slide = HERO_SLIDES[index];
-  const image = HERO_IMAGES[slide.slug];
 
   return (
-    <section
-      className="hero-carousel"
-      aria-label="Destacados MITIS"
-      style={{ backgroundImage: `url("${image}")` }}
-    >
+    <section className="hero-carousel" aria-label="Destacados MITIS">
+      <header className="hero-carousel__content">
+        <span className="hero-carousel__eyebrow">Explora MITIS</span>
+        <h1>Tu negocio, desde una nueva perspectiva</h1>
+        <p>Desliza entre herramientas y descubre una forma más serena de trabajar.</p>
+      </header>
+
       <FlexCarousel
         items={HERO_ITEMS}
         className="hero-carousel__visual"
         preset="liquid"
         intro="rise"
-        cardHeight={0.42}
-        gap={16}
-        radius={18}
+        cardHeight={0.54}
+        gap={18}
+        radius={16}
         fit="landscape"
         autoplay
-        interval={7}
-        captions={false}
-        focusOnClick={false}
+        interval={5}
         captureWheel={false}
         onChange={setIndex}
       />
-      <div className="hero-carousel__veil" aria-hidden="true" />
 
-      <div className="hero-carousel__content">
-        <span className="hero-carousel__eyebrow">{slide.subtitle}</span>
-        <h1 className="hero-carousel__title">
-          <StrokeText
-            key={slide.id}
-            text={slide.title}
-            strokeColor="#c8e2d0"
-            fillColor="#fff"
-            fontSize={64}
-            fontWeight={700}
-            letterSpacing={-2}
-            drawDuration={1.4}
-            stagger={0.025}
-          />
-        </h1>
+      <div className="hero-carousel__details">
         <p>{slide.description}</p>
         <Link className="btn btn--primary" to={slide.ctaLink}>{slide.cta}</Link>
-        <span className="hero-carousel__hint">Arrastra o usa las flechas para explorar</span>
       </div>
     </section>
   );

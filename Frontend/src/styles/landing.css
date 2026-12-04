@@ -191,68 +191,59 @@
 .hero-carousel {
   position: relative;
   width: 100%;
-  height: min(70vh, 560px);
+  min-height: min(78svh, 720px);
+  padding: clamp(2.75rem, 6vw, 5rem) 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
   overflow: hidden;
-  outline: none;
   isolation: isolate;
-  background-color: #22312a;
-  background-position: center;
-  background-size: cover;
-}
-
-.hero-carousel__veil {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  background: linear-gradient(90deg, rgba(34, 49, 42, 0.78) 0%, rgba(34, 49, 42, 0.4) 55%, rgba(34, 49, 42, 0.28) 100%);
+  background:
+    radial-gradient(ellipse at 50% 48%, rgba(80, 119, 93, 0.32), transparent 58%),
+    linear-gradient(145deg, #17271e 0%, #263e30 52%, #18291f 100%);
 }
 
 .hero-carousel .hero-carousel__visual {
-  position: absolute;
-  inset: 0;
+  flex: 0 0 auto;
+  width: min(1200px, 100%);
+  height: clamp(360px, 46vh, 440px);
   z-index: 1;
 }
 
-.hero-carousel__visual canvas {
-  transform: translateY(24%);
+.hero-carousel .flex-carousel__caption {
+  top: auto;
+  bottom: 1rem;
+  z-index: 1;
+  color: #f2f5f1;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
 }
 
 .hero-carousel__content {
   position: relative;
-  z-index: 3;
-  width: min(1200px, calc(100% - 2rem));
-  height: 100%;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-3);
+  z-index: 1;
+  width: min(900px, 100%);
+  display: grid;
+  justify-items: center;
+  gap: 0.8rem;
   color: #f2f5f1;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+  text-align: center;
 }
 
 .hero-carousel__content h1 {
   color: #fff;
-  font-size: clamp(2rem, 5vw, 3.6rem);
-  max-width: 680px;
-  margin: 0;
-}
-
-.hero-carousel__title .stroke-text__svg {
-  max-width: 680px;
+  font-size: clamp(2rem, 4.5vw, 3.4rem);
+  line-height: 1.08;
+  max-width: 820px;
   margin: 0;
 }
 
 .hero-carousel__content p {
-  font-size: clamp(1rem, 2vw, 1.25rem);
-  max-width: 560px;
-  color: rgba(255, 255, 255, 0.92);
-}
-
-.hero-carousel__hint {
-  font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.72);
+  max-width: 620px;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 1rem;
+  margin: 0;
 }
 
 .hero-carousel__eyebrow {
@@ -260,12 +251,34 @@
   width: fit-content;
   padding: 0.35rem 0.75rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   backdrop-filter: blur(4px);
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.hero-carousel__details {
+  position: relative;
+  z-index: 1;
+  width: min(900px, 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  color: #f2f5f1;
+}
+
+.hero-carousel__details p {
+  max-width: 620px;
+  color: rgba(255, 255, 255, 0.8);
+  text-align: right;
+}
+
+.hero-carousel__details .btn {
+  flex: 0 0 auto;
 }
 
 /* ---------- Accordion gallery ---------- */
@@ -1432,17 +1445,19 @@
     display: none;
   }
   .hero-carousel {
-    height: min(80vh, 520px);
+    min-height: 680px;
+    padding: 3rem 1rem;
   }
-  .hero-carousel__veil {
-    background: linear-gradient(180deg, rgba(34, 49, 42, 0.62) 0%, rgba(34, 49, 42, 0.34) 48%, rgba(34, 49, 42, 0.72) 100%);
+  .hero-carousel .hero-carousel__visual {
+    height: 340px;
   }
-  .hero-carousel__visual canvas {
-    transform: translateY(20%);
+  .hero-carousel__details {
+    flex-direction: column;
+    gap: 1rem;
+    text-align: center;
   }
-  .hero-carousel__content {
-    justify-content: flex-start;
-    padding-top: 2rem;
+  .hero-carousel__details p {
+    text-align: center;
   }
   .land-trust__grid,
   .plans-grid,
