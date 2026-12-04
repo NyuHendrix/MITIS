@@ -41,6 +41,8 @@ export const authApi = {
       monthlyReport: payload.monthlyReport
     });
   },
+  googleLogin: (accessToken) => httpClient.post('/auth/oauth/google', { accessToken }),
+  googleRegister: (payload) => httpClient.post('/auth/oauth/google/register', payload),
   forgotPassword: (payload) => env.useMocks ? delay().then(() => ({ ok: true })) : httpClient.post('/auth/forgot-password', payload),
   resetPassword: (payload) => env.useMocks ? delay().then(() => ({ ok: true })) : httpClient.post('/auth/reset-password', payload),
   me: async () => {

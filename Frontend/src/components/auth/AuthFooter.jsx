@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+
 export default function AuthFooter({ compact = false }) {
   return (
     <footer className={`auth-footer ${compact ? 'auth-footer--compact' : ''}`}>
@@ -5,9 +7,9 @@ export default function AuthFooter({ compact = false }) {
         <strong>© 2026 MITIS Costa Rica.</strong>
         <span>Sereno en apariencia, eficaz en resultado.</span>
         <nav aria-label="Enlaces legales">
-          <a href="/prohibido">Centro de Asistencia</a>
-          <a href="/integraciones/contribuyentes">Comprobantes Electrónicos</a>
-          <a href="/privacidad">Privacidad</a>
+          <Link to="/prohibido">Centro de Asistencia</Link>
+          <Link to="/integraciones/contribuyentes">Comprobantes Electrónicos</Link>
+          <Link to="/privacidad">Privacidad</Link>
         </nav>
       </div>
       <div className="auth-footer__seals" aria-label="Sellos de seguridad">

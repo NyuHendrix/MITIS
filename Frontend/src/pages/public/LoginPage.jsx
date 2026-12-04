@@ -3,7 +3,7 @@
  * @responsibility Login sereno con validación de formulario y errores tranquilos.
  * @requirements RF-02, RNF-06
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, Sparkles } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -13,17 +13,31 @@ import AuthFooter from '../../components/auth/AuthFooter.jsx';
 import ShinyText from '../../components/ShinyText.jsx';
 import env from '../../config/env.js';
 import { demoAdminCredentials } from '../../api/auth.api.js';
+import { clearAuthDraft, readAuthDraft, writeAuthDraft } from '../../utils/authDraftStorage.js';
+import { beginGoogleOAuth } from '../../services/supabaseAuth.js';
+
+const LOGIN_DRAFT = 'login';
 
 export default function LoginPage() {
   const { login } = useAuth();
   const { notify } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
-  const [form, setForm] = useState({ email: '', password: '' });
+  const [form, setForm] = useState(() => {
+    const draft = readAuthDraft(LOGIN_DRAFT);
+    return {
+      email: typeof draft?.email === 'string' ? draft.email : '',
+      password: ''
+    };
+  });
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [variant, setVariant] = useState('split');
+
+  useEffect(() => {
+    writeAuthDraft(LOGIN_DRAFT, { email: form.email });
+  }, [form.email]);
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -36,11 +50,23 @@ export default function LoginPage() {
     setBusy(true);
     try {
       await login(form.email, form.password);
+      clearAuthDraft(LOGIN_DRAFT);
       notify(COPY.welcomeBack);
       navigate(location.state?.from?.pathname || '/panel', { replace: true });
     } catch (err) {
       setErrors({ form: err.message });
     } finally {
+      setBusy(false);
+    }
+  };
+
+  const onGoogleLogin = async () => {
+    setErrors({});
+    setBusy(true);
+    try {
+      await beginGoogleOAuth();
+    } catch (err) {
+      setErrors({ form: err.message });
       setBusy(false);
     }
   };
@@ -79,9 +105,12 @@ export default function LoginPage() {
               </h1>
               <p>Ingresa a tu espacio sereno.</p>
             </div>
-            {errors.form && <div className="auth-alert" role="alert">No pudimos verificar tus datos. Revisa el correo y la contraseña e inténtalo de nuevo.</div>}
+            {errors.form && <div className="auth-alert" role="alert">{errors.form}</div>}
             <AuthFields form={form} setForm={setForm} errors={errors} showPassword={showPassword} setShowPassword={setShowPassword} />
             {env.useMocks && <DemoCredentials />}
+            <button type="button" className="auth-secondary auth-google" onClick={onGoogleLogin} disabled={busy}>
+              <span aria-hidden="true">G</span> Continuar con Google
+            </button>
             <Link className="auth-forgot" to="/recuperar">¿Olvidaste tu contraseña?</Link>
             <button className="auth-primary" type="submit" disabled={busy}>{busy ? COPY.loadingShort : 'Iniciar sesión'} <ArrowRight size={18} /></button>
             <p className="auth-account">¿Aún no tienes cuenta? <Link to="/registro">Crear una cuenta</Link></p>
@@ -93,9 +122,12 @@ export default function LoginPage() {
           <div className="auth-jungle__glow" />
           <form className="auth-jungle__card" onSubmit={onSubmit} noValidate>
             <img src="/src/img/MITIS-Logo.jpeg" alt="MITIS" className="auth-logo" />
-            {errors.form && <div className="auth-alert" role="alert">No pudimos verificar tus datos. Revisa el correo y la contraseña e inténtalo de nuevo.</div>}
+            {errors.form && <div className="auth-alert" role="alert">{errors.form}</div>}
             <AuthFields form={form} setForm={setForm} errors={errors} showPassword={showPassword} setShowPassword={setShowPassword} userLabel />
             {env.useMocks && <DemoCredentials />}
+            <button type="button" className="auth-secondary auth-google" onClick={onGoogleLogin} disabled={busy}>
+              <span aria-hidden="true">G</span> Continuar con Google
+            </button>
             <Link className="auth-forgot" to="/recuperar">¿Olvidaste tu contraseña?</Link>
             <button className="auth-primary" type="submit" disabled={busy}>{busy ? COPY.loadingShort : 'Iniciar Sesión'} <ArrowRight size={18} /></button>
             <p className="auth-jungle__seal"><ShieldCheck size={14} /> Pura Vida Data Security · Costa Rica</p>

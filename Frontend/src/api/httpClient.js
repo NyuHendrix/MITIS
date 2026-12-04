@@ -31,7 +31,9 @@ httpClient.interceptors.response.use(
     }
     const message = err.response?.data?.message
       || err.response?.data?.mensaje
-      || 'Algo no salió como esperábamos. Inténtalo de nuevo.';
+      || (err.code === 'ERR_NETWORK'
+        ? 'No pudimos conectar con el servidor. Verifica que la API esté en ejecución e inténtalo de nuevo.'
+        : 'Algo no salió como esperábamos. Inténtalo de nuevo.');
     return Promise.reject(Object.assign(new Error(message), {
       status: err.response?.status,
       code: err.response?.data?.code,

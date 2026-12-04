@@ -1,20 +1,49 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Building2, Check, ExternalLink, Eye, EyeOff, FileText, Mail, ShieldCheck, UserRound } from 'lucide-react';
 import { authApi } from '../../api/auth.api.js';
 import AuthFooter from '../../components/auth/AuthFooter.jsx';
+import { clearAuthDraft, readAuthDraft, writeAuthDraft } from '../../utils/authDraftStorage.js';
+import { beginGoogleOAuth, clearSupabaseOAuthSession, getSupabaseClient } from '../../services/supabaseAuth.js';
+
+const REGISTER_DRAFT = 'register';
+
+function getRegistrationDraft() {
+  const draft = readAuthDraft(REGISTER_DRAFT);
+  const savedForm = draft?.form && typeof draft.form === 'object' ? draft.form : {};
+  const step = Number.isInteger(draft?.step) && draft.step >= 1 && draft.step <= 3 ? draft.step : 1;
+
+  return {
+    step,
+    form: {
+      organization: typeof savedForm.organization === 'string' ? savedForm.organization : '',
+      fullName: typeof savedForm.fullName === 'string' ? savedForm.fullName : '',
+      email: typeof savedForm.email === 'string' ? savedForm.email : '',
+      password: '',
+      confirmation: '',
+      taxId: typeof savedForm.taxId === 'string' ? savedForm.taxId : '',
+      activity: typeof savedForm.activity === 'string' ? savedForm.activity : 'Cafetería',
+      channels: Array.isArray(savedForm.channels) ? savedForm.channels.filter((item) => typeof item === 'string') : ['SINPE Móvil'],
+      regime: typeof savedForm.regime === 'string' ? savedForm.regime : 'Simplificado',
+      terms: savedForm.terms === true,
+      privacy: savedForm.privacy === true,
+      ai: savedForm.ai === true,
+      monthlyReport: savedForm.monthlyReport === true
+    }
+  };
+}
 
 export default function RegisterPage() {
   const navigate = useNavigate();
-  const [step, setStep] = useState(1);
+  const [searchParams] = useSearchParams();
+  const googleCallback = searchParams.get('oauth') === 'google';
+  const [initialDraft] = useState(getRegistrationDraft);
+  const [step, setStep] = useState(initialDraft.step);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [googlePending, setGooglePending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [form, setForm] = useState({
-    organization: '', fullName: '', email: '', password: '', confirmation: '',
-    taxId: '', activity: 'Cafetería', channels: ['SINPE Móvil'], regime: 'Simplificado',
-    terms: false, privacy: false, ai: false, monthlyReport: false
-  });
+  const [form, setForm] = useState(initialDraft.form);
 
   const strength = [
     form.password.length >= 8,
@@ -30,11 +59,47 @@ export default function RegisterPage() {
       : [...current.channels, channel]
   }));
 
+  useEffect(() => {
+    const safeForm = { ...form };
+    delete safeForm.password;
+    delete safeForm.confirmation;
+    writeAuthDraft(REGISTER_DRAFT, { step, form: safeForm });
+  }, [form, step]);
+
+  useEffect(() => {
+    if (!googleCallback) return undefined;
+    let active = true;
+
+    async function loadGoogleIdentity() {
+      try {
+        const { data, error: sessionError } = await getSupabaseClient().auth.getSession();
+        if (sessionError) throw sessionError;
+        const user = data.session?.user;
+        if (!user?.email) throw new Error('La sesión de Google expiró. Vuelve a intentarlo.');
+        if (!active) return;
+
+        setGooglePending(true);
+        setForm((current) => ({
+          ...current,
+          email: user.email,
+          fullName: typeof user.user_metadata?.full_name === 'string'
+            ? user.user_metadata.full_name
+            : current.fullName
+        }));
+      } catch (caught) {
+        if (active) setError(caught.message || 'No pudimos recuperar tu cuenta de Google.');
+      }
+    }
+
+    loadGoogleIdentity();
+    return () => { active = false; };
+  }, [googleCallback]);
+
   function nextStep() {
     setError('');
     if (step === 1) {
       if (!form.fullName.trim() || !/^\S+@\S+\.\S+$/.test(form.email)) return setError('Completa tu nombre y un correo válido.');
-      if (form.password.length < 8 || form.password !== form.confirmation) return setError('La contraseña debe tener al menos 8 caracteres y coincidir.');
+      if (!googlePending && (form.password.length < 8 || form.password !== form.confirmation)) return setError('La contraseña debe tener al menos 8 caracteres y coincidir.');
     }
     if (step === 2 && !form.organization.trim()) return setError('Indica el nombre de tu comercio.');
     setStep((current) => Math.min(3, current + 1));
@@ -46,7 +111,28 @@ export default function RegisterPage() {
     setBusy(true);
     setError('');
     try {
+      if (googlePending) {
+        const { data, error: sessionError } = await getSupabaseClient().auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!data.session?.access_token) throw new Error('La sesión de Google expiró. Vuelve a intentarlo.');
+
+        await authApi.googleRegister({
+          accessToken: data.session.access_token,
+          organization: form.organization,
+          taxId: form.taxId,
+          termsAccepted: form.terms,
+          privacyAccepted: form.privacy,
+          aiRecommendations: form.ai,
+          monthlyReport: form.monthlyReport
+        });
+        await clearSupabaseOAuthSession();
+        clearAuthDraft(REGISTER_DRAFT);
+        window.location.replace('/panel');
+        return;
+      }
+
       await authApi.register(form);
+      clearAuthDraft(REGISTER_DRAFT);
       navigate('/contrasena-actualizada', { replace: true, state: { registration: true, email: form.email, organization: form.organization } });
     } catch (caught) {
       setError(
@@ -75,12 +161,28 @@ export default function RegisterPage() {
             <>
               <span className="auth-eyebrow">COMIENZA CON CALMA</span>
               <h1>Crea tu espacio de trabajo sereno</h1>
-              <p className="auth-lead">Primero tus datos de acceso.</p>
+              <p className="auth-lead">{googlePending ? 'Tu identidad ya fue verificada con Google.' : 'Primero tus datos de acceso.'}</p>
               <label><span>Nombre completo</span><div className="auth-field-control"><UserRound size={17} /><input value={form.fullName} onChange={(e) => update('fullName', e.target.value)} placeholder="Ana Vargas" /></div></label>
-              <label><span>Correo profesional</span><div className="auth-field-control"><Mail size={17} /><input type="email" value={form.email} onChange={(e) => update('email', e.target.value)} placeholder="ana@cafecentral.cr" /></div></label>
-              <label><span>Contraseña</span><div className="auth-field-control"><ShieldCheck size={17} /><input type={showPassword ? 'text' : 'password'} value={form.password} onChange={(e) => update('password', e.target.value)} placeholder="Mínimo 8 caracteres" /><button type="button" aria-label="Mostrar contraseña" onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div></label>
-              <label><span>Confirmar contraseña</span><div className="auth-field-control"><ShieldCheck size={17} /><input type={showPassword ? 'text' : 'password'} value={form.confirmation} onChange={(e) => update('confirmation', e.target.value)} placeholder="Repite tu contraseña" /></div></label>
-              <PasswordStrength strength={strength} />
+              <label><span>Correo profesional</span><div className="auth-field-control"><Mail size={17} /><input type="email" value={form.email} onChange={(e) => update('email', e.target.value)} placeholder="ana@cafecentral.cr" readOnly={googlePending} /></div></label>
+              {!googlePending && (
+                <>
+                  <label><span>Contraseña</span><div className="auth-field-control"><ShieldCheck size={17} /><input type={showPassword ? 'text' : 'password'} value={form.password} onChange={(e) => update('password', e.target.value)} placeholder="Mínimo 8 caracteres" /><button type="button" aria-label="Mostrar contraseña" onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div></label>
+                  <label><span>Confirmar contraseña</span><div className="auth-field-control"><ShieldCheck size={17} /><input type={showPassword ? 'text' : 'password'} value={form.confirmation} onChange={(e) => update('confirmation', e.target.value)} placeholder="Repite tu contraseña" /></div></label>
+                  <PasswordStrength strength={strength} />
+                  <button type="button" className="auth-secondary auth-google" onClick={async () => {
+                    setBusy(true);
+                    setError('');
+                    try {
+                      await beginGoogleOAuth();
+                    } catch (caught) {
+                      setError(caught.message || 'No pudimos iniciar el registro con Google.');
+                      setBusy(false);
+                    }
+                  }} disabled={busy}>
+                    <span aria-hidden="true">G</span> Registrarme con Google
+                  </button>
+                </>
+              )}
             </>
           )}
 

@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+
 /**
  * @module src/pages/public/TermsPage
  * @responsibility Términos públicos y límite de responsabilidad.
@@ -24,7 +26,7 @@ export default function TermsPage() {
       <h2>7. Propiedad intelectual</h2>
       <p>La plataforma y sus elementos pertenecen a sus titulares. Estos términos te conceden un permiso limitado, personal y no transferible para usar el servicio mientras mantengas tu cuenta activa.</p>
       <h2>8. Privacidad y legislación</h2>
-      <p>El tratamiento de datos personales se describe en la <a href="/privacidad">Política de privacidad</a>. Estos términos se interpretan conforme a la legislación aplicable de Costa Rica, incluida la Ley N.º 8968.</p>
+      <p>El tratamiento de datos personales se describe en la <Link to="/privacidad">Política de privacidad</Link>. Estos términos se interpretan conforme a la legislación aplicable de Costa Rica, incluida la Ley N.º 8968.</p>
       <h2>9. Actualizaciones de estos términos</h2>
       <p>Si realizamos cambios materiales, publicaremos la versión actualizada y solicitaremos una nueva aceptación cuando corresponda. La versión y fecha vigentes se muestran al inicio de este documento.</p>
     </section>

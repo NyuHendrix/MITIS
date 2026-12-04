@@ -17,9 +17,22 @@ La interfaz queda disponible en `http://localhost:5173`.
 - `VITE_API_URL`: base del backend Express; predeterminado `http://localhost:3000/api/v1`.
 - `VITE_USE_MOCKS=true`: usa datos simulados en memoria, sin requerir el backend.
 - `VITE_USE_MOCKS=false`: usa la API real y JWT.
+- `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`: Supabase Auth para Google OAuth. Usa únicamente la clave publicable (`sb_publishable_...` o anon); nunca una `service_role`.
 - `VITE_ENABLE_DEMO=false`: conserva el modo demo separado de las llamadas principales.
 
 Nunca agregues secretos al frontend.
+
+### Acceso con Google
+
+Configura el proveedor Google en Supabase Auth. Añade `http://localhost:5173/auth/callback`
+y la URL pública equivalente a las URL de redirección permitidas de Supabase. En Google
+Cloud, usa como URI de redirección autorizada el callback de Supabase
+(`https://<project-ref>.supabase.co/auth/v1/callback`). El backend también necesita
+`SUPABASE_URL` y `SUPABASE_ANON_KEY` para verificar el token antes de enlazar la identidad
+con Express; los tokens se intercambian por la sesión de Express HttpOnly. Los nuevos
+usuarios completan los datos del comercio y aceptan los documentos legales antes del alta.
+Los borradores de acceso se guardan en `localStorage`; contraseñas y confirmaciones nunca
+se guardan y deben volver a ingresarse después de una recarga.
 
 ## Roles de demostración
 
