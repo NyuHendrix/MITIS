@@ -68,6 +68,32 @@ describe('API routes', () => {
     expect(response.status).toBe(200);
   });
 
+  test('scopes ERP module summaries to the organization', async () => {
+    db.query.mockResolvedValue({ rows: [{ modulo: 'crm', registros: 3 }] });
+
+    const response = await request(app)
+      .get('/api/v1/erp/resumen')
+      .set('Authorization', `Bearer ${makeToken()}`);
+
+    expect(response.status).toBe(200);
+    expect(db.query.mock.calls[0][1]).toEqual([organizationId]);
+    expect(db.query.mock.calls[0][0]).toContain('WHERE organizacion_id = $1');
+  });
+
+  test('scopes and exposes the configured report CRON jobs', async () => {
+    db.query.mockResolvedValue({
+      rows: [{ codigo: 'reportes_15_dias', activo: true, hora_utc: '08:00:00' }],
+    });
+
+    const response = await request(app)
+      .get('/api/v1/erp/cron')
+      .set('Authorization', `Bearer ${makeToken()}`);
+
+    expect(response.status).toBe(200);
+    expect(db.query.mock.calls[0][1]).toEqual([organizationId]);
+    expect(db.query.mock.calls[0][0]).toContain('FROM erp_cron_configuracion');
+  });
+
   test('stores the effective unit price and known product cost on a sale', async () => {
     db.query.mockResolvedValue({
       rows: [{ id: 'sale-id', precio_total: '240.00', precio_unitario: '120.00' }],

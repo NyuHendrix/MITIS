@@ -1,5 +1,16 @@
 # Automatizaciones con n8n
 
+## Reportes programados por CRON
+
+El trabajo `mitis-reportes-programados` se ejecuta diariamente a las 08:00 UTC. Dentro de esa ejecución:
+
+- `reportes_15_dias` se ejecuta cada 15 días desde el 1 de enero de 2026.
+- `reportes_fin_mes` se ejecuta únicamente en el último día natural de cada mes.
+
+La configuración y el historial quedan en `erp_cron_configuracion` y `erp_cron_ejecuciones`. Los administradores pueden activar o desactivar ambos trabajos desde `/erp` o mediante `GET/PUT /api/v1/erp/cron`.
+
+La entrega por Gmail mediante Google Cloud sigue como integración futura. Las variables `GOOGLE_GMAIL_*` deben mantenerse fuera del repositorio y cargarse únicamente por entorno seguro.
+
 Los workflows de n8n extienden las capacidades del backend sin modificar su código. Se comunican mediante webhooks protegidos y operan sobre PostgreSQL con el mismo aislamiento por `organizacion_id`.
 
 Base de webhooks: `${N8N_WEBHOOK_URL}`  
