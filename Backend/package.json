@@ -23,18 +23,18 @@
     "helmet": "8.3.0",
     "joi": "18.3.2",
     "jsonwebtoken": "9.0.3",
-    "mysql2": "^3.24.6",
+    "mysql2": "^3.26.1",
     "pg": "8.23.1",
-    "sequelize": "^6.37.8",
+    "sequelize": "^3.35.1",
     "stripe": "20.1.2"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "eslint": "^10.15.0",
     "globals": "17.15.0",
-    "jest": "^30.5.2",
-    "nodemon": "^3.1.14",
-    "sequelize-cli": "^6.6.2",
+    "jest": "^30.4.2",
+    "nodemon": "^3.1.11",
+    "sequelize-cli": "^6.3.0",
     "supertest": "^7.3.2"
   }
 }
