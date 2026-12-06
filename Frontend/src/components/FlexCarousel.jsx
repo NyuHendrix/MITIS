@@ -482,6 +482,7 @@ const FlexCarousel = ({
       const image = new Image();
       image.crossOrigin = 'anonymous';
       image.decoding = 'async';
+      image.fetchPriority = index === 0 ? 'high' : 'low';
       image.onload = () => {
         if (!alive || !slots.includes(slot)) return;
         texture.image = image;
@@ -740,8 +741,8 @@ const FlexCarousel = ({
       layout = m;
 
       if (!introState.running && !introState.done) {
-        const allSettled = slots.every(slot => slot.loaded || slot.failed);
-        if (allSettled || now - introState.readyAt > 3500) {
+        const firstSlotReady = slots[0]?.loaded || slots[0]?.failed;
+        if (firstSlotReady || now - introState.readyAt > 500) {
           goal = snapPoint(m, goal);
           pos = goal;
           beginIntro(s, m);

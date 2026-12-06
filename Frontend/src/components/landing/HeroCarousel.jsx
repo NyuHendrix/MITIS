@@ -45,7 +45,7 @@ export default function HeroCarousel() {
         items={HERO_ITEMS}
         className="hero-carousel__visual"
         preset="liquid"
-        intro="rise"
+        intro="fade"
         cardHeight={0.54}
         gap={18}
         radius={16}
