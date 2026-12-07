@@ -109,15 +109,13 @@
 .hacienda-intro { display:flex;align-items:center;gap:12px;margin-bottom:14px; }
 .hacienda-intro h2 { margin-bottom:4px; }
 .hacienda-intro__icon,.hacienda-console__icon { width:42px;height:42px;display:grid;place-items:center;flex:none;border-radius:12px;background:var(--dash-sage-soft);color:var(--dash-primary); }
-.hacienda-layout { display:grid;grid-template-columns:minmax(230px,.8fr) minmax(0,1.8fr);align-items:start;gap:14px; }
-.hacienda-tools { display:grid;gap:5px;padding:10px; }
-.hacienda-tool { display:flex;align-items:flex-start;gap:10px;border-radius:12px;padding:10px;text-align:left;color:var(--dash-ink); }
-.hacienda-tool:hover,.hacienda-tool.active { background:var(--dash-bg); }
-.hacienda-tool.active { box-shadow:inset 3px 0 var(--dash-primary); }
-.hacienda-tool__icon { width:34px;height:34px;display:grid;place-items:center;flex:none;border-radius:10px;background:var(--dash-beige);color:var(--dash-primary); }
-.hacienda-tool>span:last-child { display:grid;gap:3px; }
-.hacienda-tool strong { font-size:12px; }
-.hacienda-tool small { color:var(--dash-tertiary);font-size:10px;line-height:1.4; }
+.hacienda-layout { display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:14px; }
+.hacienda-service-picker h2 { margin-bottom:4px; }
+.hacienda-service-picker__icons { margin-top:14px; }
+.hacienda-service-picker .glass-icons { display:grid;width:max-content;max-width:100%;grid-template-columns:repeat(3,var(--glass-icons-size));column-gap:18px;row-gap:44px;margin-inline:auto; }
+.hacienda-service-picker .glass-icon-label { max-width:112px;text-align:center;white-space:normal;font-size:11px; }
+.hacienda-service-picker .glass-icon[aria-pressed="true"] .glass-icon-face { outline:2px solid var(--dash-primary);outline-offset:3px; }
+.hacienda-service-picker .glass-icon[aria-pressed="true"] .glass-icon-label { color:var(--dash-primary);font-weight:700; }
 .hacienda-console { min-width:0; }
 .hacienda-console__heading { display:flex;align-items:center;gap:10px; }
 .hacienda-console__heading h2 { margin-bottom:3px; }
@@ -134,8 +132,9 @@
 .hacienda-result pre { max-height:420px;overflow:auto;border:1px solid var(--dash-border);border-radius:12px;background:var(--dash-bg);padding:12px;color:var(--dash-ink);font:11px/1.6 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere; }
 
 @media(max-width:1100px){ .mitis-kpi-grid{grid-template-columns:repeat(2,1fr)} .mitis-grid-2{grid-template-columns:1fr} }
-@media(max-width:900px){.hacienda-layout{grid-template-columns:1fr}.hacienda-tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:560px){.hacienda-tools{grid-template-columns:1fr}.hacienda-intro{align-items:flex-start}}
+@media(max-width:900px){.hacienda-service-picker .glass-icons{grid-template-columns:repeat(2,var(--glass-icons-size))}}
+@media(max-width:560px){.hacienda-intro{align-items:flex-start}}
+@media(max-width:360px){.hacienda-service-picker .glass-icons{grid-template-columns:var(--glass-icons-size)}}
 @media(max-width:900px){
   .mitis-dash{grid-template-columns:1fr}.mitis-sidebar{display:none}.mitis-topbar{height:64px;padding:0 16px}.mitis-topbar__search{width:44px;border:0;background:transparent}.mitis-topbar__search span,.mitis-topbar__search kbd,.mitis-bccr,.mitis-sync,.mitis-profile>span:last-child{display:none}.mitis-dash__main{padding:18px 14px 96px}.mitis-mobile-nav{position:fixed;z-index:40;left:12px;right:12px;bottom:12px;height:68px;display:grid;grid-template-columns:repeat(5,1fr);align-items:center;border:1px solid var(--dash-border);border-radius:18px;background:var(--dash-paper);box-shadow:0 10px 30px rgba(28,49,37,.12)}.mitis-mobile-nav a{height:100%;display:grid;place-items:center;align-content:center;gap:3px;color:var(--dash-tertiary);font-size:9px}.mitis-mobile-nav a.active{color:var(--dash-primary)}.mitis-mobile-nav__breidy{width:58px;height:58px;justify-self:center;align-self:start;margin-top:-22px;border:5px solid var(--dash-paper);border-radius:50%;background:var(--dash-primary);overflow:hidden}.mitis-mobile-nav__breidy img{width:100%;height:100%;object-fit:cover}.mitis-page-head{align-items:start}.mitis-actions{display:none}.mitis-admin-hero{min-height:150px;padding:22px}.mitis-admin-hero h1{font-size:32px}.mitis-admin-hero img{width:110px;height:110px}.mitis-command__body{grid-template-columns:1fr}.mitis-command__body section+section{border-left:0;border-top:1px solid var(--dash-border)}
 }
