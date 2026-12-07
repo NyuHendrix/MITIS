@@ -126,7 +126,7 @@ export default function LandingPage() {
               <span>Estamos para acompañarte</span>
               <h2 id="support-title">¿Necesitas soporte?</h2>
               <p>Conversa con nuestro asistente de soporte para resolver tus dudas y continuar con tranquilidad.</p>
-              <Link className="btn btn--primary" to="/agentes/asistente-soporte">
+              <Link className="btn btn--primary" to="/soporte">
                 Contactar con soporte <ArrowRight size={16} />
               </Link>
             </div>

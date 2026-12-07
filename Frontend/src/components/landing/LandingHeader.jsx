@@ -15,7 +15,7 @@ const NAV_LINKS = [
   { href: '/buscar', label: 'Catálogo' },
   { href: '/planes', label: 'Planes' },
   { href: '/ingresar', label: 'Acceso' },
-  { href: '/prohibido', label: 'Soporte' }
+  { href: '/soporte', label: 'Soporte' }
 ];
 
 const RouterLink = ({ href, ...props }) => <Link to={href} {...props} />;

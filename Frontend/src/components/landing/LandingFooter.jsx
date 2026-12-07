@@ -11,7 +11,7 @@ const FOOTER_LINKS = [
   { to: '/explorar', label: 'Explorar' },
   { to: '/buscar', label: 'Catálogo' },
   { to: '/planes', label: 'Planes' },
-  { to: '/prohibido', label: 'Soporte' },
+  { to: '/soporte', label: 'Soporte' },
   { to: '/terminos', label: 'Términos' },
   { to: '/privacidad', label: 'Privacidad' }
 ];

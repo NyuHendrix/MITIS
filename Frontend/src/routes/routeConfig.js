@@ -10,6 +10,7 @@ export const ROUTES = [
   { path: '/explorar', public: true, layout: 'none', component: lazy(() => import('../pages/public/ExplorePage.jsx')) },
   { path: '/buscar', public: true, layout: 'none', component: lazy(() => import('../pages/public/SearchPage.jsx')) },
   { path: '/planes', public: true, layout: 'none', component: lazy(() => import('../pages/public/PlansPage.jsx')) },
+  { path: '/soporte', public: true, layout: 'none', component: lazy(() => import('../pages/public/SupportPage.jsx')) },
   { path: '/checkout', public: true, layout: 'none', component: lazy(() => import('../pages/public/CheckoutPage.jsx')) },
   { path: '/payment/success', public: true, layout: 'none', component: lazy(() => import('../pages/public/PaymentResultPage.jsx')) },
   { path: '/payment/cancel', public: true, layout: 'none', component: lazy(() => import('../pages/public/PaymentResultPage.jsx')) },
