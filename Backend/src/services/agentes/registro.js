@@ -15,7 +15,7 @@ module.exports = {
   lector_facturas: { nombre: 'Lector de facturas', proposito: 'Valida consistencia de facturas estructuradas.', roles: ['analista'], servicio: lectorFacturas },
   chat_documentos: { nombre: 'Chat RAG de documentos propios', proposito: 'Responde solo cuando existan documentos internos indexados.', roles: ['admin', 'analista', 'vendedor', 'auditor'], servicio: chatDocumentos },
   generador_multimedia: { nombre: 'Generador multimedia', proposito: 'Prepara datos de un resumen visual compartible.', roles: ['admin'], servicio: generadorMultimedia },
-  asistente_soporte: { nombre: 'Soporte al cliente', proposito: 'Resuelve preguntas frecuentes o escala a una persona.', roles: ['vendedor'], servicio: soporteCliente },
+  asistente_soporte: { nombre: 'Soporte al cliente', proposito: 'Resuelve preguntas frecuentes o escala a una persona.', roles: ['admin', 'analista', 'vendedor', 'auditor', 'collaborator', 'client'], servicio: soporteCliente },
   cumplimiento: { nombre: 'Asistente de cumplimiento', proposito: 'Consulta estados de consentimiento dentro de la organización.', roles: ['auditor'], servicio: asistenteCumplimiento },
   asistente_contable: { nombre: 'Asistente contable', proposito: 'Prepara un borrador de cierre con datos registrados y límites explícitos.', roles: ['admin'], servicio: asistenteContable },
 };

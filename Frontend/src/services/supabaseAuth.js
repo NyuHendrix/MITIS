@@ -3,7 +3,16 @@ import env from '../config/env.js';
 
 const STORAGE_KEY = 'mitis-supabase-oauth';
 
-const supabase = env.supabaseUrl && env.supabaseAnonKey
+function hasValidSupabaseUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+const supabase = hasValidSupabaseUrl(env.supabaseUrl) && env.supabaseAnonKey
   ? createClient(env.supabaseUrl, env.supabaseAnonKey, {
       auth: {
         flowType: 'pkce',
