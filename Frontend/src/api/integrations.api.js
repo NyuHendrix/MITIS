@@ -1,1 +1,22 @@
-/** @module src/api/integrations.api @responsibility Tipo de cambio y contribuyentes. @requirements RF-14, RF-15 */ import httpClient from './httpClient.js'; export const integrationsApi={exchangeRate:()=>httpClient.get('/integrations/exchange-rate').then((value)=>value.data||value),taxpayer:(id)=>httpClient.get(`/integrations/taxpayer/${encodeURIComponent(id)}`).then((value)=>value.data||value)};
+/**
+ * @module src/api/integrations.api
+ * @responsibility Consultas de integraciones públicas de Hacienda.
+ */
+import httpClient from './httpClient.js';
+
+export const integrationsApi = {
+  taxpayer: (identificacion) => httpClient.get('/hacienda/contribuyentes', {
+    params: { identificacion },
+  }),
+  dollarRate: () => httpClient.get('/hacienda/tipo-cambio/dolar'),
+  dollarHistory: (desde, hasta) => httpClient.get('/hacienda/tipo-cambio/dolar/historico', {
+    params: { d: desde, h: hasta },
+  }),
+  euroRate: () => httpClient.get('/hacienda/tipo-cambio/euro'),
+  exemption: (autorizacion) => httpClient.get('/hacienda/exoneraciones', {
+    params: { autorizacion },
+  }),
+  cabys: ({ q, codigo, top } = {}) => httpClient.get('/hacienda/cabys', {
+    params: { q, codigo, top },
+  }),
+};

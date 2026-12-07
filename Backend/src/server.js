@@ -7,6 +7,7 @@ const env = require('./config/env');
 const routes = require('./routes');
 const errorHandler = require('./middlewares/errorHandler');
 const { router: paymentRoutes, stripeWebhook } = require('./routes/payment.routes');
+const mitisMcp = require('./mcp/mitisMcp');
 
 const app = express();
 
@@ -96,8 +97,13 @@ app.use('/api', (req, res, next) => {
 app.use('/api/v1', routes);
 app.use('/api', routes);
 app.use('/api', paymentRoutes);
+app.all('/mcp', mitisMcp.verifyJWT, mitisMcp.attachMcpAuth, mitisMcp.handleMcpRequest);
 app.use(errorHandler);
 
-app.listen(env.port, () => {
-  console.log(`Servidor MITIS escuchando en el puerto ${env.port}`);
-});
+if (require.main === module) {
+  app.listen(env.port, () => {
+    console.log(`Servidor MITIS escuchando en el puerto ${env.port}`);
+  });
+}
+
+module.exports = app;
