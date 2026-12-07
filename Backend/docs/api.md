@@ -528,5 +528,5 @@ curl "http://localhost:3000/api/v1/hacienda/tipo-cambio/dolar" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-La interfaz de prueba está disponible en `/integraciones/tipo-cambio` dentro del panel autenticado.
+La interfaz unificada para probar estos seis servicios está disponible en `/integraciones` dentro del panel autenticado.
 
