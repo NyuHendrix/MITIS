@@ -11,12 +11,14 @@ import DetailDialog from '../../components/landing/DetailDialog.jsx';
 import LandingHeader from '../../components/landing/LandingHeader.jsx';
 import LandingFooter from '../../components/landing/LandingFooter.jsx';
 import AccordionGallery from '../../components/AccordionGallery.jsx';
-import { COLLECTIONS, CATALOG_ITEMS, getItemsBySlugs } from '../../data/landingData.js';
+import Topography from '../../components/Topography.jsx';
+import { COLLECTIONS, getItemsBySlugs } from '../../data/landingData.js';
 import breidyImage from '../../img/chatBot.jpeg';
 import invoiceImage from '../../img/screen-1.png';
 import marginImage from '../../img/screen-2.png';
 import reportsImage from '../../img/screen-3.png';
 import privacyImage from '../../img/screen-4.png';
+import supportImage from '../../img/landing slide/soporteMitis.jpeg';
 
 const GALLERY_ITEMS = [
   { image: breidyImage, label: 'Breidy · Asistente IA', alt: 'Asistente Breidy de MITIS' },
@@ -29,15 +31,28 @@ const GALLERY_ITEMS = [
 export default function LandingPage() {
   const [dialogItem, setDialogItem] = useState(null);
 
-  const popularItems = CATALOG_ITEMS.filter((item) =>
-    ['breidy-asistente', 'lector-facturas', 'analista-margen', 'pulso-sereno'].includes(item.slug)
-  );
-  const newItems = CATALOG_ITEMS.filter((item) =>
-    ['narrador-reportes', 'cumplimiento-ley8968', 'mapa-csv'].includes(item.slug)
-  );
-
   return (
-    <div className="land-page">
+    <div className="land-page land-page--home">
+      <div className="land-topography-layer" aria-hidden="true">
+        <Topography
+          color="#7fa383"
+          lineCount={12}
+          lineWidth={0.8}
+          majorLines={false}
+          foreground={0.12}
+          detail={0.16}
+          speed={0.04}
+          morph={0.015}
+          glow={0.12}
+          depthOfField={0.12}
+          fog={0.68}
+          brightness={0.7}
+          opacity={0.18}
+          mouseInteraction={false}
+          intro={false}
+          dpr={0.65}
+        />
+      </div>
       <LandingHeader />
       <main id="main-content">
         <HeroCarousel />
@@ -63,14 +78,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <ContentShelf
-          title="Populares"
-          description="Lo que más usan equipos como el tuyo."
-          items={popularItems}
-          onInfo={setDialogItem}
-          seeAllLink="/explorar"
-        />
-
         <section className="land-promo" aria-labelledby="promo-title">
           <div className="land-promo__content">
             <Sparkles size={28} aria-hidden="true" />
@@ -91,14 +98,6 @@ export default function LandingPage() {
           />
         ))}
 
-        <ContentShelf
-          title="Novedades"
-          description="Lo último que hemos añadido al catálogo."
-          items={newItems}
-          onInfo={setDialogItem}
-          seeAllLink="/explorar?categoria=todo&orden=novedades"
-        />
-
         <section className="land-trust" aria-labelledby="trust-title">
           <h2 id="trust-title">Diseñado para la calma operativa</h2>
           <div className="land-trust__grid">
@@ -117,6 +116,20 @@ export default function LandingPage() {
               <h3>Inteligencia explicable</h3>
               <p>Cada respuesta de Breidy muestra sus fuentes y el modo evidencia cuando lo necesitas.</p>
             </article>
+          </div>
+        </section>
+
+        <section className="land-support" aria-labelledby="support-title">
+          <div className="land-support__inner">
+            <img src={supportImage} alt="Equipo MITIS listo para ayudarte" />
+            <div className="land-support__content">
+              <span>Estamos para acompañarte</span>
+              <h2 id="support-title">¿Necesitas soporte?</h2>
+              <p>Conversa con nuestro asistente de soporte para resolver tus dudas y continuar con tranquilidad.</p>
+              <Link className="btn btn--primary" to="/agentes/asistente-soporte">
+                Contactar con soporte <ArrowRight size={16} />
+              </Link>
+            </div>
           </div>
         </section>
       </main>
