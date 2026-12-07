@@ -508,3 +508,25 @@ curl "http://localhost:3000/api/v1/auditoria?accion=CREATE&entidad=ventas" \
 - El aislamiento multi-tenant se garantiza mediante **RLS** en PostgreSQL y el uso de `organizacion_id` extraído del JWT.
 - Las operaciones sobre datos personales quedan sujetas al consentimiento registrado bajo la Ley 8968.
 
+## 7. Consultas de Hacienda
+
+Las consultas usan la API pública `https://api.hacienda.go.cr`. Requieren autenticación MITIS y están disponibles para los roles `admin`, `analista`, `vendedor` y `auditor`. El backend valida los parámetros y devuelve la respuesta JSON de Hacienda; si el servicio externo no está disponible, responde con error HTTP.
+
+| Método y ruta | Parámetros | Endpoint de Hacienda |
+|---|---|---|
+| `GET /hacienda/contribuyentes?identificacion=3101123456` | Identificación (se permiten guiones; el backend los elimina). | `/fe/ae?identificacion=…` |
+| `GET /hacienda/tipo-cambio/dolar` | Ninguno. | `/indicadores/tc/dolar` |
+| `GET /hacienda/tipo-cambio/dolar/historico?d=2026-01-01&h=2026-01-07` | `d` y `h` en formato `YYYY-MM-DD`; `d` debe ser anterior o igual a `h`. | `/indicadores/tc/dolar/historico` |
+| `GET /hacienda/tipo-cambio/euro` | Ninguno. | `/indicadores/tc/euro` |
+| `GET /hacienda/exoneraciones?autorizacion=AL-00460853-20` | Autorización en formato `AL-XXXXXXXX-XX`. | `/fe/ex` |
+| `GET /hacienda/cabys?q=jugo%20de%20tomate&top=2` | `q` (descripción) o `codigo` (13 dígitos); exactamente uno. `top` opcional (1–20) aplica a búsquedas por descripción. | `/fe/cabys` |
+
+Ejemplo:
+
+```bash
+curl "http://localhost:3000/api/v1/hacienda/tipo-cambio/dolar" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+La interfaz de prueba está disponible en `/integraciones/tipo-cambio` dentro del panel autenticado.
+

@@ -9,6 +9,7 @@ const consentimientosRoutes = require('./consentimientos.routes');
 const auditoriaRoutes = require('./auditoria.routes');
 const agentesRoutes = require('./agentes.routes');
 const erpRoutes = require('./erp.routes');
+const haciendaRoutes = require('./hacienda.routes');
 
 router.use('/auth', authRoutes);
 router.use('/ventas', ventasRoutes);
@@ -19,5 +20,6 @@ router.use('/consentimientos', consentimientosRoutes);
 router.use('/auditoria', auditoriaRoutes);
 router.use('/agentes', agentesRoutes);
 router.use('/erp', erpRoutes);
+router.use('/hacienda', haciendaRoutes);
 
 module.exports = router;

@@ -93,6 +93,7 @@ Toda la documentación técnica está en `Backend/docs/`:
 - [`api.md`](Backend/docs/api.md) — endpoints, métodos, body, respuestas y ejemplos curl.
 - [`security.md`](Backend/docs/security.md) — JWT, RBAC, RLS, Joi, rate limiting, Helmet y gestión de secretos.
 - [`agentes.md`](Backend/docs/agentes.md) — descripción de los 8 agentes, su rol y consultas; Breidy como orquestador.
+- [`mcp.md`](Backend/docs/mcp.md) — servidor MCP propio, autenticación, herramientas y límites.
 - [`n8n.md`](Backend/docs/n8n.md) — workflows de automatización, disparadores y pasos.
 - [`governance-ley-8968.md`](Backend/docs/governance-ley-8968.md) — principio de consentimiento, versionado de términos, flujo de baja y auditoría.
 - [`erp-adaptable.md`](Backend/docs/erp-adaptable.md) — módulos ERP adaptables, API, configuración y seguridad.
