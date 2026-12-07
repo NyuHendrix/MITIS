@@ -6,12 +6,12 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HERO_SLIDES } from '../../data/landingData.js';
 import FlexCarousel from '../FlexCarousel.jsx';
-import breidyImage from '../../img/chatBot.jpeg';
-import invoiceImage from '../../img/screen-1.png';
-import marginImage from '../../img/screen-2.png';
-import reportsImage from '../../img/screen-3.png';
-import privacyImage from '../../img/screen-4.png';
-import pulseImage from '../../img/screen-5.png';
+import breidyImage from '../../img/landing slide/Breidy2.jpeg';
+import invoiceImage from '../../img/landing slide/facturas.jpeg';
+import marginImage from '../../img/landing slide/margenReal.jpeg';
+import reportsImage from '../../img/landing slide/narradorReportes.jpeg';
+import privacyImage from '../../img/landing slide/privacidadDatos.jpeg';
+import pulseImage from '../../img/landing slide/pulsoSereno.jpeg';
 
 const HERO_IMAGES = {
   'breidy-asistente': breidyImage,
@@ -46,7 +46,7 @@ export default function HeroCarousel() {
         className="hero-carousel__visual"
         preset="liquid"
         intro="fade"
-        cardHeight={0.54}
+        cardHeight={0.62}
         gap={18}
         radius={16}
         fit="landscape"
