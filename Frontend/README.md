@@ -17,17 +17,20 @@ La interfaz queda disponible en `http://localhost:5173`.
 - `VITE_API_URL`: base del backend Express; predeterminado `http://localhost:3000/api/v1`.
 - `VITE_USE_MOCKS=true`: usa datos simulados en memoria, sin requerir el backend.
 - `VITE_USE_MOCKS=false`: usa la API real y JWT.
-- `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`: Supabase Auth para Google OAuth. Usa únicamente la clave publicable (`sb_publishable_...` o anon); nunca una `service_role`.
+- `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`: Supabase Auth para Google OAuth. Obtén la URL del proyecto y la clave publicable (`sb_publishable_...`) desde el panel de Supabase (diálogo **Connect** o configuración de API) y colócalas en `Frontend/.env`. También se acepta la clave heredada `anon`; nunca uses `service_role` ni una clave secreta en el frontend.
 - `VITE_ENABLE_DEMO=false`: conserva el modo demo separado de las llamadas principales.
 
 Nunca agregues secretos al frontend.
 
 ### Acceso con Google
 
-Configura el proveedor Google en Supabase Auth. Añade `http://localhost:5173/auth/callback`
-y la URL pública equivalente a las URL de redirección permitidas de Supabase. En Google
-Cloud, usa como URI de redirección autorizada el callback de Supabase
-(`https://<project-ref>.supabase.co/auth/v1/callback`). El backend también necesita
+1. En `Frontend/.env`, reemplaza los valores vacíos o de ejemplo de `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` por los de tu proyecto Supabase. No compartas la clave en chats ni la publiques en el repositorio.
+2. En Supabase, habilita **Authentication → Sign In / Providers → Google** y configura el Client ID y Client Secret OAuth de Google.
+3. En **Authentication → URL Configuration**, añade `http://localhost:5173/auth/callback` como URL de redirección permitida (y añade también la URL de producción cuando corresponda).
+4. En Google Cloud, configura como URI de redirección autorizada el callback que muestra Supabase para el proveedor Google: `https://<project-ref>.supabase.co/auth/v1/callback`.
+5. Reinicia Vite (`Ctrl+C` y luego `npm run dev` desde `Frontend`) después de modificar `.env`; Vite solo carga estas variables al iniciar.
+
+El backend también necesita
 `SUPABASE_URL` y `SUPABASE_ANON_KEY` para verificar el token antes de enlazar la identidad
 con Express; los tokens se intercambian por la sesión de Express HttpOnly. Los nuevos
 usuarios completan los datos del comercio y aceptan los documentos legales antes del alta.

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Activity, ArrowLeftRight, BookOpen, Building2, FileCheck2, Search } from 'lucide-react';
 import { integrationsApi } from '../../api/integrations.api.js';
+import GlassIcons from '../../components/GlassIcons.jsx';
 
 function fechaISO(date) {
   return date.toISOString().slice(0, 10);
@@ -153,32 +154,39 @@ export default function HaciendaPage() {
       </section>
 
       <div className="hacienda-layout">
-        <nav className="mitis-card hacienda-tools" aria-label="Servicios de Hacienda" role="tablist">
-          {operations.map((operation) => {
-            const ToolIcon = operation.icon;
-            return (
-              <button
-                className={`hacienda-tool${operation.id === activeId ? ' active' : ''}`}
-                key={operation.id}
-                type="button"
-                role="tab"
-                aria-selected={operation.id === activeId}
-                onClick={() => {
-                  setActiveId(operation.id);
-                  setError('');
-                }}
-              >
-                <span className="hacienda-tool__icon"><ToolIcon size={17} /></span>
-                <span>
-                  <strong>{operation.title}</strong>
-                  <small>{operation.description}</small>
-                </span>
-              </button>
-            );
-          })}
-        </nav>
+        <section className="mitis-card hacienda-service-picker" aria-label="Servicios de Hacienda">
+          <h2>¿Qué deseas consultar?</h2>
+          <p className="mitis-card__sub">Elige un servicio para empezar.</p>
+          <div className="hacienda-service-picker__icons" role="group" aria-label="Servicios disponibles">
+            <GlassIcons
+              items={operations.map((operation, index) => {
+                const ServiceIcon = operation.icon;
+                return {
+                  id: operation.id,
+                  label: operation.title,
+                  icon: <ServiceIcon size={22} strokeWidth={1.8} />,
+                  color: ['blue', 'green', 'purple', 'orange', 'red', 'teal'][index],
+                  pressed: operation.id === activeId,
+                  onClick: () => {
+                    setActiveId(operation.id);
+                    setError('');
+                  }
+                };
+              })}
+              size={66}
+              gap={18}
+              columns={3}
+              labels="always"
+              theme="light"
+              hover="lift"
+              intro={false}
+              tint="#ffffff"
+              tintOpacity={0.28}
+            />
+          </div>
+        </section>
 
-        <section className="mitis-card hacienda-console" role="tabpanel">
+        <section className="mitis-card hacienda-console">
           <div className="hacienda-console__heading">
             <span className="hacienda-console__icon"><Icon size={19} /></span>
             <div>

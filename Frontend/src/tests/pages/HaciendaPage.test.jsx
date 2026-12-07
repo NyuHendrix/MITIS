@@ -12,6 +12,24 @@ vi.mock('../../api/integrations.api.js', () => ({
   }
 }));
 
+vi.mock('../../components/GlassIcons.jsx', () => ({
+  default: ({ items }) => (
+    <div>
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          aria-label={item.label}
+          aria-pressed={item.pressed}
+          onClick={item.onClick}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  )
+}));
+
 import { integrationsApi } from '../../api/integrations.api.js';
 import HaciendaPage from '../../pages/integrations/HaciendaPage.jsx';
 
@@ -23,15 +41,16 @@ describe('HaciendaPage', () => {
   test('presenta los seis servicios desde una sola interfaz', () => {
     render(<HaciendaPage />);
 
-    expect(screen.getAllByRole('tab')).toHaveLength(6);
+    expect(screen.getAllByRole('button').filter((button) => button.hasAttribute('aria-pressed'))).toHaveLength(6);
     expect(screen.getByRole('heading', { name: 'Consultas de Hacienda' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Contribuyente' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('permite consultar el tipo de cambio sin parámetros y muestra el resultado', async () => {
     integrationsApi.dollarRate.mockResolvedValue({ compra: 500, venta: 510 });
     render(<HaciendaPage />);
 
-    fireEvent.click(screen.getByRole('tab', { name: /Dólar/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dólar' }));
     fireEvent.click(screen.getByRole('button', { name: 'Consultar servicio' }));
 
     await waitFor(() => expect(integrationsApi.dollarRate).toHaveBeenCalledOnce());
@@ -42,7 +61,7 @@ describe('HaciendaPage', () => {
     integrationsApi.cabys.mockResolvedValue({ descripcion: 'Servicio de prueba' });
     render(<HaciendaPage />);
 
-    fireEvent.click(screen.getByRole('tab', { name: /Catálogo CABYS/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Catálogo CABYS' }));
     fireEvent.change(screen.getByLabelText('Buscar por'), { target: { value: 'codigo' } });
     fireEvent.change(screen.getByLabelText('Código CABYS'), { target: { value: '2132100000100' } });
     fireEvent.click(screen.getByRole('button', { name: 'Consultar servicio' }));
