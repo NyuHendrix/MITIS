@@ -16,6 +16,7 @@ const supabase = hasValidSupabaseUrl(env.supabaseUrl) && env.supabaseAnonKey
   ? createClient(env.supabaseUrl, env.supabaseAnonKey, {
       auth: {
         flowType: 'pkce',
+        detectSessionInUrl: false,
         storage: window.sessionStorage,
         storageKey: STORAGE_KEY,
         persistSession: true,

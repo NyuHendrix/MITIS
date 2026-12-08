@@ -15,7 +15,18 @@ export default function GoogleAuthCallbackPage() {
 
     async function finishGoogleSignIn() {
       try {
-        const { data, error: sessionError } = await getSupabaseClient().auth.getSession();
+        const client = getSupabaseClient();
+        const callbackParams = new URLSearchParams(window.location.search);
+        const callbackError = callbackParams.get('error_description') || callbackParams.get('error');
+        if (callbackError) throw new Error(callbackError);
+
+        const code = callbackParams.get('code');
+        if (code) {
+          const { error: exchangeError } = await client.auth.exchangeCodeForSession(code);
+          if (exchangeError) throw exchangeError;
+        }
+
+        const { data, error: sessionError } = await client.auth.getSession();
         if (sessionError) throw sessionError;
         if (!data.session?.access_token) {
           throw new Error('No pudimos completar el acceso con Google. Inténtalo otra vez.');
