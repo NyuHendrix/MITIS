@@ -1,4 +1,6 @@
-require('dotenv').config();
+const path = require('path');
+
+require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
 
 const required = ['DATABASE_URL', 'JWT_SECRET'];
 required.forEach((key) => {
@@ -6,6 +8,10 @@ required.forEach((key) => {
     throw new Error(`Falta la variable de entorno obligatoria: ${key}`);
   }
 });
+
+if (!/^postgres(?:ql)?:\/\//i.test(process.env.DATABASE_URL)) {
+  throw new Error('DATABASE_URL debe ser una cadena de conexión PostgreSQL (postgresql://...), no la URL HTTP de Supabase.');
+}
 
 module.exports = {
   port: process.env.PORT || 3000,
