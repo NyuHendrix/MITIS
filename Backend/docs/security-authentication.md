@@ -49,9 +49,14 @@ res.cookie('__Host-mitis-session', sessionOpaqueId, {
   secure: env.nodeEnv === 'production',
   sameSite: 'strict',
   path: '/',
-  maxAge: SESSION_MAX_AGE_MS,
 });
 ```
+
+La cookie no define `maxAge` ni `expires`, por lo que es una cookie de sesión del
+navegador. El cierre explícito invalida la fila en `sesiones_activas` y elimina la
+cookie; la expiración del servidor sigue limitando cada sesión a ocho horas. La
+restauración de sesión del navegador puede conservar cookies de sesión en algunos
+navegadores, por lo que el vencimiento del servidor se mantiene como límite adicional.
 
 **Restricciones:**
 - No uses `Domain` a menos que necesites compartir la cookie entre subdominios de MITIS.
@@ -65,22 +70,29 @@ res.cookie('__Host-mitis-session', sessionOpaqueId, {
 
 **Ejemplo de tabla en PostgreSQL (extensión del schema actual):**
 
+La definición desplegable vive en
+[`supabase/migrations`](../supabase/migrations); la tabla no debe quedar solo en un
+script SQL manual.
+
 ```sql
 CREATE TABLE sesiones_activas (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   usuario_id UUID NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
   organizacion_id UUID NOT NULL,
   rol VARCHAR(50) NOT NULL,
-  creada_en TIMESTAMPTZ DEFAULT now(),
+  creada_en TIMESTAMPTZ NOT NULL DEFAULT now(),
   expira_en TIMESTAMPTZ NOT NULL,
-  ultima_uso TIMESTAMPTZ DEFAULT now(),
+  ultima_uso TIMESTAMPTZ NOT NULL DEFAULT now(),
   ip_hash TEXT,
   ua_hash TEXT,
-  activa BOOLEAN DEFAULT true
+  activa BOOLEAN NOT NULL DEFAULT true
 );
 
 CREATE INDEX idx_sesiones_activas_usuario ON sesiones_activas(usuario_id, activa);
 CREATE INDEX idx_sesiones_activas_expira ON sesiones_activas(expira_en) WHERE activa = true;
+
+ALTER TABLE sesiones_activas ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE sesiones_activas FROM PUBLIC, anon, authenticated;
 ```
 
 ### 2.3. Hashing de contraseñas

@@ -17,7 +17,15 @@ export default function GoogleAuthCallbackPage() {
       try {
         const client = getSupabaseClient();
         const callbackParams = new URLSearchParams(window.location.search);
-        const callbackError = callbackParams.get('error_description') || callbackParams.get('error');
+        const callbackHash = new URLSearchParams(window.location.hash.slice(1));
+        const callbackError = [
+          callbackParams.get('error_description'),
+          callbackHash.get('error_description'),
+          callbackParams.get('error'),
+          callbackHash.get('error'),
+          callbackParams.get('error_code'),
+          callbackHash.get('error_code')
+        ].find(Boolean);
         if (callbackError) throw new Error(callbackError);
 
         const code = callbackParams.get('code');

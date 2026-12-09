@@ -41,4 +41,17 @@ describe('GoogleAuthCallbackPage', () => {
     expect(await screen.findByText('Invalid OAuth callback: code verifier not found')).toBeInTheDocument();
     expect(auth.getSession).not.toHaveBeenCalled();
   });
+
+  test('shows OAuth errors returned in the URL fragment', async () => {
+    window.history.replaceState({}, '', '/auth/callback#error=access_denied&error_description=Google%20denied%20access');
+
+    render(
+      <MemoryRouter initialEntries={['/auth/callback']}>
+        <GoogleAuthCallbackPage />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Google denied access')).toBeInTheDocument();
+    expect(auth.exchangeCodeForSession).not.toHaveBeenCalled();
+  });
 });

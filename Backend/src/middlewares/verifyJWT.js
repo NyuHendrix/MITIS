@@ -18,7 +18,8 @@ function hashUa(ua) {
 
 async function resolveSession(req) {
   // 1. Preferir sesión opaca en cookie HttpOnly
-  const opaqueId = req.cookies ? req.cookies['__Host-mitis-session'] : null;
+  const cookieName = env.nodeEnv === 'production' ? '__Host-mitis-session' : 'mitis-session';
+  const opaqueId = req.cookies ? req.cookies[cookieName] : null;
   if (opaqueId && typeof opaqueId === 'string' && opaqueId.length >= 32) {
     const { rows } = await db.query(
       `SELECT s.usuario_id, s.organizacion_id, s.rol, s.expira_en, s.activa

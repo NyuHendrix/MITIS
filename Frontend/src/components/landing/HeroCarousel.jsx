@@ -49,7 +49,7 @@ export default function HeroCarousel() {
         cardHeight={0.62}
         gap={18}
         radius={16}
-        fit="landscape"
+        fit="natural"
         autoplay
         interval={5}
         captureWheel={false}
