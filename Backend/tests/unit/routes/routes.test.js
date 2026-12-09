@@ -5,6 +5,7 @@ jest.mock('../../../src/config/db', () => ({
 
 const express = require('express');
 const request = require('supertest');
+const cookieParser = require('cookie-parser');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../../../src/config/db');
@@ -21,6 +22,7 @@ const registrationClient = {
 
 const app = express();
 app.use(express.json());
+app.use(cookieParser());
 app.use('/api/v1', routes);
 
 function makeToken(overrides = {}) {
@@ -155,6 +157,60 @@ describe('API routes', () => {
     expect(response.body.user.password_hash).toBeUndefined();
     expect(db.query.mock.calls[0][0]).toContain('JOIN roles r ON r.id_rol = u.id_rol');
     expect(jwt.verify(response.body.token, env.jwtSecret).organizacion_id).toBe(organizationId);
+  });
+
+  test('login sets a browser-session cookie without persistent expiration', async () => {
+    const passwordHash = await bcrypt.hash('correct-password', 4);
+    db.query
+      .mockResolvedValueOnce({
+        rows: [{
+          id: userId,
+          organizacion_id: organizationId,
+          email: 'admin@example.com',
+          password_hash: passwordHash,
+          rol: 'admin',
+        }],
+      })
+      .mockResolvedValueOnce({ rows: [{ id: 'opaque-session-id' }] });
+
+    const response = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'admin@example.com', password: 'correct-password' });
+
+    expect(response.status).toBe(200);
+    expect(response.headers['set-cookie'][0]).toContain('mitis-session=opaque-session-id');
+    expect(response.headers['set-cookie'][0]).toContain('HttpOnly');
+    expect(response.headers['set-cookie'][0]).not.toMatch(/;\s*(?:Max-Age|Expires)=/i);
+  });
+
+  test('explicit logout invalidates the server session and clears the browser cookie', async () => {
+    const sessionId = 'c0d8c477-8168-4ed1-87e7-e1a5d6eeb015';
+    db.query.mockImplementation((query) => {
+      if (query.includes('SELECT s.usuario_id')) {
+        return Promise.resolve({
+          rows: [{
+            usuario_id: userId,
+            organizacion_id: organizationId,
+            rol: 'admin',
+            expira_en: new Date(Date.now() + 60_000),
+            activa: true,
+          }],
+        });
+      }
+      return Promise.resolve({ rows: [] });
+    });
+
+    const response = await request(app)
+      .post('/api/v1/auth/logout')
+      .set('Cookie', `mitis-session=${sessionId}`);
+
+    expect(response.status).toBe(200);
+    expect(db.query).toHaveBeenCalledWith(
+      'UPDATE sesiones_activas SET activa = false WHERE id = $1',
+      [sessionId]
+    );
+    expect(response.headers['set-cookie'][0]).toContain('mitis-session=;');
+    expect(response.headers['set-cookie'][0]).toMatch(/;\s*Expires=/i);
   });
 
   test('Google login verifies Supabase identity, links an existing account, and issues the Express session', async () => {

@@ -26,7 +26,7 @@ Nunca agregues secretos al frontend.
 
 1. En `Frontend/.env`, reemplaza los valores vacíos o de ejemplo de `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` por los de tu proyecto Supabase. No compartas la clave en chats ni la publiques en el repositorio.
 2. En Supabase, habilita **Authentication → Sign In / Providers → Google** y configura el Client ID y Client Secret OAuth de Google.
-3. En **Authentication → URL Configuration**, añade `http://localhost:5173/auth/callback` como URL de redirección permitida (y añade también la URL de producción cuando corresponda).
+3. En **Authentication → URL Configuration**, añade `http://localhost:5173/auth/callback` y `http://127.0.0.1:5173/auth/callback` como URLs de redirección permitidas (y añade también la URL de producción cuando corresponda).
 4. En Google Cloud, configura como URI de redirección autorizada el callback que muestra Supabase para el proveedor Google: `https://<project-ref>.supabase.co/auth/v1/callback`.
 5. Reinicia Vite (`Ctrl+C` y luego `npm run dev` desde `Frontend`) después de modificar `.env`; Vite solo carga estas variables al iniciar.
 
@@ -34,6 +34,8 @@ El backend también necesita
 `SUPABASE_URL` y `SUPABASE_ANON_KEY` para verificar el token antes de enlazar la identidad
 con Express; los tokens se intercambian por la sesión de Express HttpOnly. Los nuevos
 usuarios completan los datos del comercio y aceptan los documentos legales antes del alta.
+El acceso no fuerza la pantalla de selección de cuenta: Google puede mostrarla si no hay
+una sesión activa o hay varias cuentas disponibles.
 Los borradores de acceso se guardan en `localStorage`; contraseñas y confirmaciones nunca
 se guardan y deben volver a ingresarse después de una recarga.
 

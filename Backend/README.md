@@ -7,6 +7,11 @@ Incluye las entidades del sistema, aislamiento multi-tenant mediante RLS, bitaco
 gobernanza de datos y el bucket privado de reportes. El diccionario de datos, el
 diagrama entidad-relacion y los pasos de despliegue estan en
 [`docs/database.md`](docs/database.md).
+La autenticacion Express tambien requiere `sesiones_activas`, incluida en las
+migraciones para que el login pueda guardar y revocar sesiones.
+La cookie de sesion es temporal del navegador; cerrar el navegador normalmente
+la elimina, y el backend limita la validez de la sesion a ocho horas. El cierre
+explicito tambien revoca la fila y limpia la cookie.
 
 Para validar y desplegar:
 

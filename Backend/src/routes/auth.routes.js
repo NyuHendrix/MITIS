@@ -9,7 +9,6 @@ const verifyJWT = require('../middlewares/verifyJWT');
 const { comparePassword, DUMMY_PASSWORD_HASH, hashPassword } = require('../utils/passwordHash');
 
 const router = express.Router();
-const SESSION_MAX_AGE_MS = 8 * 60 * 60 * 1000;
 
 function hashIp(ip) {
   return crypto.createHash('sha256').update(ip || 'unknown').digest('hex');
@@ -43,7 +42,6 @@ function setSessionCookie(res, sessionId) {
     secure: env.nodeEnv === 'production',
     sameSite: 'strict',
     path: '/',
-    maxAge: SESSION_MAX_AGE_MS,
   };
   // Solo usar prefijo __Host- en HTTPS con Path=/ y sin Domain
   const cookieName = env.nodeEnv === 'production' ? '__Host-mitis-session' : 'mitis-session';
@@ -52,7 +50,12 @@ function setSessionCookie(res, sessionId) {
 
 function clearSessionCookie(res) {
   const cookieName = env.nodeEnv === 'production' ? '__Host-mitis-session' : 'mitis-session';
-  res.clearCookie(cookieName, { path: '/', httpOnly: true, sameSite: 'strict' });
+  res.clearCookie(cookieName, {
+    path: '/',
+    httpOnly: true,
+    secure: env.nodeEnv === 'production',
+    sameSite: 'strict',
+  });
 }
 
 const loginSchema = Joi.object({
