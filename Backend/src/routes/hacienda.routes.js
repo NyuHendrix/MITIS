@@ -11,6 +11,16 @@ const isoDate = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/);
 
 router.use(verifyJWT, rbac(...readRoles));
 
+router.get('/divisas', validate({
+  query: Joi.object({
+    base: Joi.string().trim().uppercase().pattern(/^[A-Z]{3}$/).default('USD'),
+    refresh: Joi.boolean().default(false),
+  }),
+}), async (req, res) => {
+  const rates = await haciendaApi.consultarDivisas(req.query.base, req.query.refresh);
+  return res.json(rates);
+});
+
 router.get('/contribuyentes', validate({
   query: Joi.object({
     identificacion: Joi.string().trim().pattern(/^[\d-]{9,14}$/)

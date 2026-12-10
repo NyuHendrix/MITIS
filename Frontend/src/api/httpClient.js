@@ -26,8 +26,7 @@ httpClient.interceptors.response.use(
   (res) => res.data,
   (err) => {
     if (err.response?.status === 401) {
-      session.clear();
-      onSessionExpired();
+      onSessionExpired(err);
     }
     const message = err.response?.data?.message
       || err.response?.data?.mensaje

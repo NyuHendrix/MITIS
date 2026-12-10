@@ -5,6 +5,7 @@ import { authApi } from '../../api/auth.api.js';
 import AuthFooter from '../../components/auth/AuthFooter.jsx';
 import { clearAuthDraft, readAuthDraft, writeAuthDraft } from '../../utils/authDraftStorage.js';
 import { beginGoogleOAuth, clearSupabaseOAuthSession, getSupabaseClient } from '../../services/supabaseAuth.js';
+import { announceAuthSessionChange } from '../../utils/authSessionSync.js';
 
 const REGISTER_DRAFT = 'register';
 
@@ -125,7 +126,12 @@ export default function RegisterPage() {
           aiRecommendations: form.ai,
           monthlyReport: form.monthlyReport
         });
-        await clearSupabaseOAuthSession();
+        announceAuthSessionChange();
+        try {
+          await clearSupabaseOAuthSession();
+        } catch (cleanupError) {
+          console.error('No se pudo limpiar la sesión temporal de Google.', cleanupError);
+        }
         clearAuthDraft(REGISTER_DRAFT);
         window.location.replace('/panel');
         return;

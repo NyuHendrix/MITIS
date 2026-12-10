@@ -22,17 +22,24 @@ async function resolveSession(req) {
   const opaqueId = req.cookies ? req.cookies[cookieName] : null;
   if (opaqueId && typeof opaqueId === 'string' && opaqueId.length >= 32) {
     const { rows } = await db.query(
-      `SELECT s.usuario_id, s.organizacion_id, s.rol, s.expira_en, s.activa
+      `SELECT s.usuario_id, u.organizacion_id, r.codigo AS rol, s.expira_en, s.activa
        FROM sesiones_activas s
+       JOIN usuarios u
+         ON u.id = s.usuario_id
+        AND u.organizacion_id = s.organizacion_id
+        AND u.activo = true
+       JOIN roles r ON r.id_rol = u.id_rol
        WHERE s.id = $1 AND s.activa = true`,
       [opaqueId]
     );
     const sess = rows[0];
     if (sess && new Date(sess.expira_en) > new Date()) {
-      // Actualizar último uso (fire-and-forget)
+      // Reconciliar el rol guardado con la asignación vigente del usuario.
       db.query(
-        `UPDATE sesiones_activas SET ultima_uso = now(), ip_hash = $2, ua_hash = $3 WHERE id = $1`,
-        [opaqueId, hashIp(req.ip), hashUa(req.headers['user-agent'])]
+        `UPDATE sesiones_activas
+         SET ultima_uso = now(), ip_hash = $2, ua_hash = $3, rol = $4
+         WHERE id = $1`,
+        [opaqueId, hashIp(req.ip), hashUa(req.headers['user-agent']), sess.rol]
       ).catch(() => {});
       return {
         id: sess.usuario_id,

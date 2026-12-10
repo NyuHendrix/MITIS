@@ -20,7 +20,7 @@ export const NAV_BY_ROLE = Object.freeze({
     { to: '/erp', label: 'ERP adaptable', icon: 'flow' },
     { to: '/breidy', label: 'Breidy', icon: 'chat' },
     { to: '/agentes', label: 'Agentes', icon: 'spark' },
-    { to: '/integraciones', label: 'Hacienda', icon: 'link' },
+    { to: '/integraciones', label: 'Divisas', icon: 'link' },
     { to: '/reportes', label: 'Reportes', icon: 'doc' },
     { to: '/admin/usuarios', label: 'Usuarios', icon: 'users' },
     { to: '/admin/agentes', label: 'Agentes y accesos', icon: 'shield' },
@@ -35,7 +35,7 @@ export const NAV_BY_ROLE = Object.freeze({
     { to: '/catalogo', label: 'Catálogo', icon: 'box' },
     { to: '/breidy', label: 'Breidy', icon: 'chat' },
     { to: '/agentes', label: 'Agentes', icon: 'spark' },
-    { to: '/integraciones', label: 'Hacienda', icon: 'link' },
+    { to: '/integraciones', label: 'Divisas', icon: 'link' },
     ...account
   ],
   [ROLES.CLIENT]: [
@@ -44,7 +44,7 @@ export const NAV_BY_ROLE = Object.freeze({
     { to: '/ventas/historial', label: 'Historial CSV', icon: 'history' },
     { to: '/breidy', label: 'Breidy', icon: 'chat' },
     { to: '/agentes', label: 'Agentes', icon: 'spark' },
-    { to: '/integraciones', label: 'Hacienda', icon: 'link' },
+    { to: '/integraciones', label: 'Divisas', icon: 'link' },
     { to: '/reportes', label: 'Reportes', icon: 'doc' },
     ...account
   ],

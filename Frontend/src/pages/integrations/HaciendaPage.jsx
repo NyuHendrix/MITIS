@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Activity, ArrowLeftRight, BookOpen, Building2, FileCheck2, Search } from 'lucide-react';
 import { integrationsApi } from '../../api/integrations.api.js';
 import GlassIcons from '../../components/GlassIcons.jsx';
+import CurrencyWorkbench from './CurrencyWorkbench.jsx';
 
 function fechaISO(date) {
   return date.toISOString().slice(0, 10);
@@ -90,6 +91,40 @@ const operations = [
 ];
 
 export default function HaciendaPage() {
+  const [section, setSection] = useState('currency');
+
+  return (
+    <div className="hacienda-page">
+      <div className="mitis-page-head currency-page-head">
+        <div>
+          <p>Integraciones · Finanzas globales</p>
+          <h1>Centro financiero</h1>
+        </div>
+        <nav className="currency-section-tabs" aria-label="Secciones financieras">
+          <button
+            type="button"
+            className={section === 'currency' ? 'active' : ''}
+            aria-pressed={section === 'currency'}
+            onClick={() => setSection('currency')}
+          >
+            Divisas
+          </button>
+          <button
+            type="button"
+            className={section === 'hacienda' ? 'active' : ''}
+            aria-pressed={section === 'hacienda'}
+            onClick={() => setSection('hacienda')}
+          >
+            Consultas Hacienda
+          </button>
+        </nav>
+      </div>
+      {section === 'currency' ? <CurrencyWorkbench /> : <HaciendaConsultations />}
+    </div>
+  );
+}
+
+function HaciendaConsultations() {
   const [activeId, setActiveId] = useState(operations[0].id);
   const [cabysModo, setCabysModo] = useState('q');
   const [inputs, setInputs] = useState({

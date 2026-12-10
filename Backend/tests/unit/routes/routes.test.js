@@ -11,6 +11,7 @@ const jwt = require('jsonwebtoken');
 const db = require('../../../src/config/db');
 const env = require('../../../src/config/env');
 const routes = require('../../../src/routes');
+const verifyJWT = require('../../../src/middlewares/verifyJWT');
 
 const userId = 'c0d8c477-8168-4ed1-87e7-e1a5d6eeb011';
 const organizationId = '26fa0e0a-3730-4708-a7f9-26266a9bd6c2';
@@ -39,6 +40,7 @@ describe('API routes', () => {
     db.getClient.mockReset();
     registrationClient.query.mockReset();
     registrationClient.release.mockReset();
+    env.nodeEnv = 'test';
     env.supabaseUrl = 'https://mitis-test.supabase.co';
     env.supabaseAnonKey = 'test-publishable-key';
   });
@@ -183,6 +185,36 @@ describe('API routes', () => {
     expect(response.headers['set-cookie'][0]).not.toMatch(/;\s*(?:Max-Age|Expires)=/i);
   });
 
+  test('production sessions use secure cross-origin cookies for a separate frontend and API', async () => {
+    const previousNodeEnv = env.nodeEnv;
+    env.nodeEnv = 'production';
+    const passwordHash = await bcrypt.hash('correct-password', 4);
+    db.query
+      .mockResolvedValueOnce({
+        rows: [{
+          id: userId,
+          organizacion_id: organizationId,
+          email: 'admin@example.com',
+          password_hash: passwordHash,
+          rol: 'admin',
+        }],
+      })
+      .mockResolvedValueOnce({ rows: [{ id: 'opaque-session-id' }] });
+
+    try {
+      const response = await request(app)
+        .post('/api/v1/auth/login')
+        .send({ email: 'admin@example.com', password: 'correct-password' });
+
+      expect(response.status).toBe(200);
+      expect(response.headers['set-cookie'][0]).toContain('__Host-mitis-session=opaque-session-id');
+      expect(response.headers['set-cookie'][0]).toContain('Secure');
+      expect(response.headers['set-cookie'][0]).toContain('SameSite=None');
+    } finally {
+      env.nodeEnv = previousNodeEnv;
+    }
+  });
+
   test('explicit logout invalidates the server session and clears the browser cookie', async () => {
     const sessionId = 'c0d8c477-8168-4ed1-87e7-e1a5d6eeb015';
     db.query.mockImplementation((query) => {
@@ -211,6 +243,29 @@ describe('API routes', () => {
     );
     expect(response.headers['set-cookie'][0]).toContain('mitis-session=;');
     expect(response.headers['set-cookie'][0]).toMatch(/;\s*Expires=/i);
+  });
+
+  test('resolves an active cookie session using the user current database role', async () => {
+    const sessionId = 'opaque-session-id-that-is-long-enough-123456';
+    db.query.mockResolvedValue({
+      rows: [{
+        usuario_id: userId,
+        organizacion_id: organizationId,
+        rol: 'vendedor',
+        expira_en: new Date(Date.now() + 60_000),
+        activa: true,
+      }],
+    });
+
+    const resolved = await verifyJWT.resolveSession({
+      cookies: { 'mitis-session': sessionId },
+      headers: { 'user-agent': 'test-agent' },
+      ip: '127.0.0.1',
+    });
+
+    expect(resolved).toMatchObject({ id: userId, organizacion_id: organizationId, rol: 'vendedor' });
+    expect(db.query.mock.calls[0][0]).toContain('JOIN roles r ON r.id_rol = u.id_rol');
+    expect(db.query.mock.calls[0][0]).toContain('u.activo = true');
   });
 
   test('Google login verifies Supabase identity, links an existing account, and issues the Express session', async () => {
