@@ -1,6 +1,5 @@
 const env = require('../../config/env');
 const { LIMITES_IA } = require('../../config/constants');
-const MAX_TOKENS = 256;
 
 const PROVEEDORES = {
   groq: {
@@ -28,7 +27,7 @@ async function chatCompletion(messages, opciones = {}) {
     model: opciones.modelo || env.aiModel || proveedor.modeloDefault,
     messages,
     temperature: opciones.temperature ?? 0.2,
-    max_tokens: Math.min(opciones.maxTokens ?? MAX_TOKENS, MAX_TOKENS),
+    max_tokens: opciones.maxTokens ?? 512,
   };
 
   const response = await fetch(`${proveedor.baseUrl}/chat/completions`, {

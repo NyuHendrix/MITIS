@@ -9,6 +9,8 @@ import App from './App.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
 import { ConsentProvider } from './context/ConsentContext.jsx';
+import { LocaleProvider } from './context/LocaleContext.jsx';
+import { AccessibilityProvider } from './context/AccessibilityContext.jsx';
 import ErrorBoundary from './components/feedback/ErrorBoundary.jsx';
 import './styles/tokens.css';
 import './styles/base.css';
@@ -21,6 +23,7 @@ import './styles/dashboard.css';
 import './styles/agents.css';
 import './styles/governance.css';
 import './styles/landing.css';
+import './styles/accessibility.css';
 
 try {
   const savedTheme = localStorage.getItem('mitis-theme');
@@ -32,13 +35,17 @@ try {
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>
-      <AuthProvider>
-        <ConsentProvider>
-          <ToastProvider>
-            <App />
-          </ToastProvider>
-        </ConsentProvider>
-      </AuthProvider>
+      <LocaleProvider>
+        <AccessibilityProvider>
+          <AuthProvider>
+            <ConsentProvider>
+              <ToastProvider>
+                <App />
+              </ToastProvider>
+            </ConsentProvider>
+          </AuthProvider>
+        </AccessibilityProvider>
+      </LocaleProvider>
     </ErrorBoundary>
   </React.StrictMode>
 );

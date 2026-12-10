@@ -13,7 +13,7 @@ describe('Proveedor de IA', () => {
     global.fetch = originalFetch;
   });
 
-  test('limita la generación a 256 tokens y permite solicitudes menores', async () => {
+  test('usa 512 tokens por defecto y respeta solicitudes menores', async () => {
     global.fetch = jest.fn()
       .mockResolvedValueOnce({
         ok: true,
@@ -24,10 +24,10 @@ describe('Proveedor de IA', () => {
         json: async () => ({ choices: [{ message: { content: 'corta' } }] }),
       });
 
-    await chatCompletion([{ role: 'user', content: 'resumen' }], { maxTokens: 1000 });
+    await chatCompletion([{ role: 'user', content: 'resumen' }]);
     await chatCompletion([{ role: 'user', content: 'resumen' }], { maxTokens: 128 });
 
-    expect(JSON.parse(global.fetch.mock.calls[0][1].body).max_tokens).toBe(256);
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body).max_tokens).toBe(512);
     expect(JSON.parse(global.fetch.mock.calls[1][1].body).max_tokens).toBe(128);
   });
 });
