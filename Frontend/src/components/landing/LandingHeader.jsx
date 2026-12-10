@@ -7,6 +7,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Search, Sun, Moon } from 'lucide-react';
 import PillNav from '../PillNav.jsx';
 import { useTheme } from '../../hooks/useTheme.js';
+import AccessibilityPanel from '../accessibility/AccessibilityPanel.jsx';
 import mitisLogo from '../../img/MITIS-Logo.jpeg';
 
 const NAV_LINKS = [
@@ -75,6 +76,7 @@ export default function LandingHeader() {
         />
 
         <div className="land-header__actions">
+          <AccessibilityPanel />
           <button
             type="button"
             className="land-header__icon-btn land-header__theme-btn"
