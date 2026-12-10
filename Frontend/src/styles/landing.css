@@ -585,55 +585,145 @@
   color: var(--ink-soft);
 }
 
-/* ---------- Support ---------- */
-.land-support {
-  padding: var(--space-6) 0 var(--space-8);
+/* ---------- Plan preview ---------- */
+.land-plans-preview {
+  padding: var(--space-8) 0;
 }
 
-.land-support__inner {
+.land-plans-preview__head,
+.land-plans-preview__grid,
+.land-plans-preview__footer {
   width: min(1200px, calc(100% - 2rem));
-  margin: 0 auto;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.land-plans-preview__head {
+  margin-bottom: var(--space-5);
+  text-align: center;
+}
+
+.land-plans-preview__head > span {
+  color: var(--deep-2);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.land-plans-preview__head h2 {
+  margin: var(--space-2) 0;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+
+.land-plans-preview__head p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.land-plans-preview__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
-  align-items: center;
-  gap: clamp(1.5rem, 5vw, 4rem);
-  overflow: hidden;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--space-4);
+}
+
+.land-plans-preview__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-5);
+  border: 1px solid rgba(45, 74, 58, 0.12);
   border-radius: var(--radius-m);
   background: rgba(255, 255, 255, 0.62);
   box-shadow: var(--shadow-1);
 }
 
-.land-support__inner > img {
-  width: 100%;
-  height: 100%;
-  min-height: 300px;
-  object-fit: cover;
+.land-plans-preview__card--recommended {
+  border-color: var(--deep-2);
+  box-shadow: 0 12px 30px rgba(45, 74, 58, 0.14);
 }
 
-.land-support__content {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-3);
-  padding: var(--space-5);
-}
-
-.land-support__content > span {
-  color: var(--deep-2);
-  font-size: 0.78rem;
+.land-plans-preview__badge {
+  align-self: flex-start;
+  margin-bottom: var(--space-2);
+  border-radius: 999px;
+  background: var(--deep-2);
+  color: #fff;
+  padding: 5px 9px;
+  font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
-.land-support__content h2 {
+.land-plans-preview__card h3 {
   margin: 0;
-  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-size: 1.2rem;
 }
 
-.land-support__content p {
-  max-width: 34rem;
-  margin: 0;
+.land-plans-preview__card > p {
+  min-height: 2.8em;
+  margin: var(--space-2) 0;
   color: var(--ink-soft);
+  font-size: 0.86rem;
+}
+
+.land-plans-preview__price {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: var(--space-2) 0;
+}
+
+.land-plans-preview__price strong {
+  color: var(--deep);
+  font-size: 1.8rem;
+}
+
+.land-plans-preview__price span {
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+}
+
+.land-plans-preview__card ul {
+  display: grid;
+  gap: 10px;
+  margin: var(--space-3) 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.land-plans-preview__card li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+}
+
+.land-plans-preview__card li svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--deep-2);
+}
+
+.land-plans-preview__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: auto;
+  color: var(--deep-2);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.land-plans-preview__link:hover {
+  color: var(--deep);
+}
+
+.land-plans-preview__footer {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-5);
 }
 
 /* ---------- Footer ---------- */
@@ -1424,6 +1514,19 @@
   border: 1px solid color-mix(in srgb, var(--warm-gray) 12%, transparent);
 }
 
+.dark .land-plans-preview__card {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: color-mix(in srgb, var(--warm-gray) 14%, transparent);
+}
+
+.dark .land-plans-preview__card--recommended {
+  border-color: var(--sage);
+}
+
+.dark .land-plans-preview__price strong {
+  color: var(--ink);
+}
+
 .dark .content-shelf__arrow {
   background: rgba(45, 74, 58, 0.9);
   color: var(--ink);
@@ -1592,22 +1695,11 @@
     text-align: center;
   }
   .land-trust__grid,
+  .land-plans-preview__grid,
   .plans-grid,
   .detail-body,
   .detail-related__grid {
     grid-template-columns: 1fr;
-  }
-  .land-support__inner {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-  .land-support__inner > img {
-    min-height: 0;
-    max-height: 300px;
-    aspect-ratio: 16 / 10;
-  }
-  .land-support__content {
-    padding: var(--space-4);
   }
   .content-shelf__arrow {
     display: none;
