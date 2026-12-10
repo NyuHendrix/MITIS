@@ -8,6 +8,7 @@ import { createContext, useContext, useEffect, useMemo, useState, useCallback } 
 import { authApi } from '../api/auth.api.js';
 import { session } from '../utils/sessionStorage.js';
 import { setSessionExpiredHandler } from '../api/httpClient.js';
+import { normalizeRole } from '../utils/roles.js';
 
 export const AuthContext = createContext(null);
 
@@ -25,7 +26,7 @@ function getResponseUser(response) {
   if (!user || typeof user !== 'object') {
     throw new Error('El backend no devolvió un usuario válido.');
   }
-  return user;
+  return { ...user, role: normalizeRole(user.role ?? user.rol) };
 }
 
 export function AuthProvider({ children }) {

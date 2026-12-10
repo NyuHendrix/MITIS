@@ -33,7 +33,7 @@
 .land-topography-layer {
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: 0;
   overflow: hidden;
   pointer-events: none;
 }
@@ -41,6 +41,13 @@
 .land-topography-layer .topography-container {
   width: 100%;
   height: 100%;
+}
+
+/* Una única topografía acompaña todas las secciones sin crear un canvas por cada una. */
+.land-page--home > main,
+.land-page--home > .land-footer {
+  position: relative;
+  z-index: 1;
 }
 
 .land-page main {
@@ -512,7 +519,8 @@
 
 /* ---------- Promo & trust ---------- */
 .land-promo {
-  background: var(--deep);
+  background: color-mix(in srgb, var(--deep) 92%, transparent);
+  backdrop-filter: blur(2px);
   color: #f2f5f1;
   padding: var(--space-8) 0;
   margin: var(--space-6) 0;
@@ -1479,7 +1487,7 @@
 
 .dark .land-promo,
 .dark .land-footer {
-  background: #14261B;
+  background: rgba(20, 38, 27, 0.92);
   color: rgba(242, 245, 241, 0.88);
 }
 
@@ -1510,10 +1518,16 @@
 .support-search input { width:100%; min-height:51px; border:0; outline:0; background:transparent; color:var(--ink); font:inherit; }
 .support-options { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:22px; max-width:920px; margin:64px 0 72px; }
 .support-option, .support-contact { border:1px solid color-mix(in srgb, var(--warm-gray) 70%, transparent); border-radius:24px; background:rgba(255,255,255,.62); padding:36px 40px; box-shadow:0 18px 35px -32px rgba(22,51,32,.52); }
-.support-option__icon { width:64px; height:64px; display:grid; place-items:center; border-radius:50%; background:var(--sage-soft); color:var(--deep-2); }
+.support-option { position:relative; isolation:isolate; overflow:hidden; border:0; background:var(--deep); color:#fff; }
+.support-option::after { position:absolute; z-index:-1; inset:0; background:linear-gradient(135deg, rgba(20,48,34,.78), rgba(20,48,34,.53)); content:""; }
+.support-option__image { position:absolute; z-index:-2; inset:0; width:100%; height:100%; object-fit:cover; }
+.support-option__content { position:relative; display:flex; flex-direction:column; height:100%; }
+.support-option__icon { width:64px; height:64px; display:grid; place-items:center; border-radius:50%; background:rgba(232,242,234,.18); color:#fff; }
 .support-option h2, .support-help h2, .support-contact h2 { margin:28px 0 10px; font-size:clamp(1.75rem, 3vw, 2.28rem); }
 .support-option p, .support-contact p { min-height:78px; color:var(--ink-soft); }
-.support-option .btn { width:100%; justify-content:center; margin-top:25px; }
+.support-option p { color:rgba(255,255,255,.86); }
+.support-option .btn { width:100%; justify-content:center; margin-top:25px; background:rgba(245,250,246,.92); color:var(--deep); }
+.support-option .btn:hover { background:#fff; }
 .support-help { display:grid; grid-template-columns:minmax(240px,.75fr) minmax(0,1.25fr); gap:58px; border-top:1px solid color-mix(in srgb, var(--warm-gray) 70%, transparent); padding:66px 0; }
 .support-help h2 { margin:0; }
 .support-faqs { display:grid; gap:10px; }

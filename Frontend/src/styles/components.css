@@ -8,6 +8,8 @@
 .btn:active { transform: scale(0.98); }
 .btn--primary { background: var(--deep); color: #f2f5f1; box-shadow: var(--shadow-1); }
 .btn--primary:hover { background: var(--deep-2); box-shadow: var(--shadow-2); transform: translateY(-1px); }
+.dark .btn--primary { background: #397a4f; color: #f7fbf7; }
+.dark .btn--primary:hover { background: #4a8e60; }
 .btn--ghost { border: 1px solid color-mix(in srgb, var(--deep) 25%, transparent); color: var(--deep); }
 .btn--ghost:hover { background: var(--sage-soft); }
 .btn:disabled { opacity: 0.55; cursor: progress; }
