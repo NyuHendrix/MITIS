@@ -1,7 +1,7 @@
 # Documentación de la API
 
-Base URL: `http://localhost:3000/api/v1`  
-Autenticación: Bearer JWT en header `Authorization`.  
+Base URL: `http://localhost:3000/api/v1`
+Autenticación del navegador: cookie opaca `HttpOnly`; `Authorization: Bearer <JWT>` se conserva para clientes de API compatibles.
 Formato de intercambio: `application/json`.  
 Multi-tenant: el `organizacion_id` se obtiene del token; no se envía en el body salvo indicación expresa.
 
@@ -520,6 +520,7 @@ Las consultas usan la API pública `https://api.hacienda.go.cr`. Requieren auten
 | `GET /hacienda/tipo-cambio/euro` | Ninguno. | `/indicadores/tc/euro` |
 | `GET /hacienda/exoneraciones?autorizacion=AL-00460853-20` | Autorización en formato `AL-XXXXXXXX-XX`. | `/fe/ex` |
 | `GET /hacienda/cabys?q=jugo%20de%20tomate&top=2` | `q` (descripción) o `codigo` (13 dígitos); exactamente uno. `top` opcional (1–20) aplica a búsquedas por descripción. | `/fe/cabys` |
+| `GET /hacienda/divisas?base=USD` | Código ISO 4217 de tres letras; `USD` por defecto. `refresh=true` solicita una actualización sin usar la caché reciente. | ExchangeRate-API pública |
 
 Ejemplo:
 
@@ -528,5 +529,5 @@ curl "http://localhost:3000/api/v1/hacienda/tipo-cambio/dolar" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-La interfaz unificada para probar estos seis servicios está disponible en `/integraciones` dentro del panel autenticado.
+La interfaz `/integraciones` conserva las consultas de Hacienda e incluye calculadora y conversor de más de 160 monedas. Las conversiones usan cotizaciones indicativas globales de ExchangeRate-API; no sustituyen los tipos oficiales del BCCR o Hacienda. El backend mantiene las tasas una hora y puede devolver la última cotización guardada por hasta 24 horas si el proveedor no responde.
 

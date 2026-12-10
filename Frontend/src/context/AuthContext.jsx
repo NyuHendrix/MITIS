@@ -4,11 +4,12 @@
  *   La sesión opaca viaja en cookie HttpOnly; no se almacena token en JavaScript.
  * @requirements RF-02, RNF-01, RNF-06, seguridad-authentication
  */
-import { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { authApi } from '../api/auth.api.js';
 import { session } from '../utils/sessionStorage.js';
 import { setSessionExpiredHandler } from '../api/httpClient.js';
 import { normalizeRole } from '../utils/roles.js';
+import { announceAuthSessionChange, subscribeToAuthSessionChanges } from '../utils/authSessionSync.js';
 
 export const AuthContext = createContext(null);
 
@@ -32,34 +33,77 @@ function getResponseUser(response) {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => session.getUser());
   const [booting, setBooting] = useState(true);
+  const sessionGeneration = useRef(0);
 
-  useEffect(() => {
-    setSessionExpiredHandler(() => setUser(null));
-    // Verificar sesión activa vía cookie HttpOnly (no hay token en sessionStorage)
-    authApi.me()
+  const refreshSession = useCallback(() => {
+    const generation = ++sessionGeneration.current;
+    return authApi.me()
       .then((response) => {
+        if (generation !== sessionGeneration.current) return null;
         const currentUser = getResponseUser(response);
         setUser(currentUser);
         session.setUser(currentUser);
+        return currentUser;
       })
-      .catch(() => { session.clear(); setUser(null); })
-      .finally(() => setBooting(false));
+      .catch((error) => {
+        if (generation !== sessionGeneration.current) return null;
+        if (error?.status === 401) {
+          session.clear();
+          setUser(null);
+          return null;
+        }
+        throw error;
+      });
   }, []);
+
+  const handleUnauthorized = useCallback((error) => {
+    if (String(error?.config?.url || '').includes('/auth/me')) return;
+    refreshSession().catch((syncError) => {
+      console.error('No se pudo confirmar la sesión después de una respuesta 401.', syncError);
+    });
+  }, [refreshSession]);
+
+  useEffect(() => {
+    setSessionExpiredHandler(handleUnauthorized);
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'hidden') return Promise.resolve(null);
+      return refreshSession().catch((error) => {
+        console.error('No se pudo sincronizar la sesión con el servidor.', error);
+        return null;
+      });
+    };
+    const unsubscribe = subscribeToAuthSessionChanges(refreshIfVisible);
+    window.addEventListener('focus', refreshIfVisible);
+    document.addEventListener('visibilitychange', refreshIfVisible);
+
+    refreshIfVisible().finally(() => setBooting(false));
+
+    return () => {
+      unsubscribe();
+      window.removeEventListener('focus', refreshIfVisible);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+      setSessionExpiredHandler(() => {});
+    };
+  }, [handleUnauthorized, refreshSession]);
 
   const login = useCallback(async (email, password) => {
     const body = getResponseBody(await authApi.login({ email, password }));
     const currentUser = getResponseUser(body);
     // El backend establece la cookie HttpOnly automáticamente (withCredentials).
     // El access token en body es opcional para transición; no lo persistimos.
+    sessionGeneration.current += 1;
     session.setUser(currentUser);
     setUser(currentUser);
+    announceAuthSessionChange();
     return currentUser;
   }, []);
 
   const logout = useCallback(async () => {
-    try { await authApi.logout(); } catch { /* la sesión local se cierra igual */ }
+    await authApi.logout();
+    sessionGeneration.current += 1;
     session.clear();
     setUser(null);
+    announceAuthSessionChange();
   }, []);
 
   const setDemoRole = useCallback((role) => {

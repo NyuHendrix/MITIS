@@ -6,7 +6,7 @@
 
 ## 1. Modelo de amenaza y decisiones de arquitectura
 
-MITIS es una aplicación web de primera parte (first-party) multi-tenant donde cada organización opera en silencio mediante `organizacion_id` + RLS en PostgreSQL. El token JWT actual viaja en `Authorization: Bearer` y se almacena en `sessionStorage`, lo que lo expone a XSS y no permite invalidación server-side. La hoja de ruta de seguridad prioriza:
+MITIS es una aplicación multi-tenant donde cada organización se limita mediante `organizacion_id` + RLS en PostgreSQL. El navegador usa una cookie opaca `HttpOnly`; `sessionStorage` conserva solamente una copia no autoritativa del perfil para pintar la interfaz. La sesión se puede revocar en PostgreSQL y el backend consulta el rol vigente del usuario al validar cada petición.
 
 1. Reducir la superficie de ataque XSS moviendo la sesión a cookies opacas `HttpOnly`.
 2. Mantener la autorización RBAC + RLS como doble verificación.
@@ -16,28 +16,20 @@ MITIS es una aplicación web de primera parte (first-party) multi-tenant donde c
 
 ## 2. Diseño de autenticación
 
-### 2.1. Del JWT accesible en JavaScript a una sesión server-managed
+### 2.1. Sesión server-managed
 
-El backend actual firma JWT con `jsonwebtoken` y el frontend los guarda en `sessionStorage` (`mitis.token`). Esto presenta tres problemas concretos en MITIS:
-
-- **XSS**: cualquier script inyectado puede leer `sessionStorage` y exfiltrar el token.
-- **No revocación**: un token robado es válido hasta su `exp` (8 h), sin posibilidad de invalidación.
-- **No rotación**: no hay refresh tokens ni regeneración de sesión tras cambios de privilegios.
-
-**Recomendación para MITIS:**
-
-Mantén el JWT como mecanismo interno de corta duración (access token de 15–30 min) pero entrega un **identificador de sesión opaco** al navegador mediante cookie `HttpOnly` + `Secure` + `SameSite=Strict`. El flujo queda:
+El backend firma un JWT de transición, pero el navegador autentica las peticiones con el identificador opaco guardado en `sesiones_activas`. El identificador no se guarda en JavaScript:
 
 ```
 Login (POST /auth/login)
   └─> Backend valida credenciales con bcryptjs
-  └─> Crea fila en tabla sesiones (id_opaco, user_id, organizacion_id, rol, expires_at, ip_hash, user_agent_hash)
-  └─> Emite cookie __Host-mitis-session=<id_opaco> (HttpOnly, Secure, SameSite=Strict, Path=/, Max-Age=...)
-  └─> Emite access token JWT de corta vida (opcionalmente en body, NO en cookie)
-  └─> Frontend usa access token en memoria (React Context) y renueva vía /auth/refresh
+  └─> Crea la sesión activa en PostgreSQL
+  └─> Emite una cookie HttpOnly; Secure y SameSite=None en producción HTTPS
+  └─> El frontend consulta /auth/me para hidratar el perfil y el rol vigente
+  └─> Otras pestañas reciben una señal sin datos de usuario y vuelven a consultar /auth/me
 ```
 
-> Si no se prioriza la migración inmediata a cookies opacas, como mínimo mueve el almacenamiento de `sessionStorage` a `httpOnly` con un JWT de corta duración y añade un endpoint de refresh con rotación.
+El estado local del perfil no autoriza peticiones. El frontend revalida la sesión al recuperar el foco o la visibilidad y notifica cambios entre pestañas; el backend sigue siendo la fuente de verdad.
 
 **Ejemplo de cookie en Express (auth.routes.js):**
 
@@ -47,7 +39,7 @@ const SESSION_MAX_AGE_MS = 8 * 60 * 60 * 1000; // 8 h, coherente con .env
 res.cookie('__Host-mitis-session', sessionOpaqueId, {
   httpOnly: true,
   secure: env.nodeEnv === 'production',
-  sameSite: 'strict',
+  sameSite: env.nodeEnv === 'production' ? 'none' : 'lax',
   path: '/',
 });
 ```
@@ -61,6 +53,7 @@ navegadores, por lo que el vencimiento del servidor se mantiene como límite adi
 **Restricciones:**
 - No uses `Domain` a menos que necesites compartir la cookie entre subdominios de MITIS.
 - El prefijo `__Host-` exige `Secure`, `Path=/` y ausencia de atributo `Domain`; úsalo siempre que el entorno de destino sea HTTPS.
+- `SameSite=None` requiere HTTPS y CORS con una lista exacta de orígenes de confianza. Si es posible, publica frontend y API bajo el mismo sitio.
 
 ### 2.2. Rotación y expiración de sesiones
 
@@ -143,7 +136,7 @@ MITIS ya tiene RBAC en Express (`middlewares/rbac.js`) y RLS en PostgreSQL. Esto
 
 Reglas concretas:
 
-- El `verifyJWT` actual extrae `organizacion_id` y `rol`. Cada controlador debe usar ese `organizacion_id` en el `WHERE` de Sequelize o en la query SQL.
+- `verifyJWT` valida que la sesión esté activa y obtiene `organizacion_id` y rol actuales mediante las tablas `usuarios` y `roles`; no confía en un rol antiguo guardado en la sesión.
 - Nunca tomes `organizacion_id` del body o query params para lecturas/escrituras; úsalo exclusivamente del token verificado.
 - Las políticas RLS deben seguir vigentes incluso si un desarrollador olvida el filtro en Express; mantenlas como red de seguridad, no como única barrera.
 
@@ -372,7 +365,7 @@ curl -I -s -o /dev/null -w "%{http_code}\n" \
   https://staging.mitis.cr/api/v1/auth/me
 ```
 
-Confirma que las cookies lleven `Secure`, `HttpOnly`, `SameSite=Strict` y el prefijo `__Host-` donde aplique.
+Confirma que las cookies lleven `HttpOnly`, `Secure` en producción, `SameSite=None` al separar frontend/API y el prefijo `__Host-` donde aplique.
 
 ### 7.2. Casos de prueba obligatorios
 

@@ -40,7 +40,7 @@ function setSessionCookie(res, sessionId) {
   const cookieOptions = {
     httpOnly: true,
     secure: env.nodeEnv === 'production',
-    sameSite: 'strict',
+    sameSite: env.nodeEnv === 'production' ? 'none' : 'lax',
     path: '/',
   };
   // Solo usar prefijo __Host- en HTTPS con Path=/ y sin Domain
@@ -54,7 +54,7 @@ function clearSessionCookie(res) {
     path: '/',
     httpOnly: true,
     secure: env.nodeEnv === 'production',
-    sameSite: 'strict',
+    sameSite: env.nodeEnv === 'production' ? 'none' : 'lax',
   });
 }
 

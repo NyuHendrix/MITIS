@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import AuthFooter from '../../components/auth/AuthFooter.jsx';
 import { authApi } from '../../api/auth.api.js';
 import { clearSupabaseOAuthSession, getSupabaseClient } from '../../services/supabaseAuth.js';
+import { announceAuthSessionChange } from '../../utils/authSessionSync.js';
 
 export default function GoogleAuthCallbackPage() {
   const navigate = useNavigate();
@@ -50,7 +51,12 @@ export default function GoogleAuthCallbackPage() {
           throw caught;
         }
 
-        await clearSupabaseOAuthSession();
+        announceAuthSessionChange();
+        try {
+          await clearSupabaseOAuthSession();
+        } catch (cleanupError) {
+          console.error('No se pudo limpiar la sesión temporal de Google.', cleanupError);
+        }
         window.location.replace('/panel');
       } catch (caught) {
         setError(caught.message || 'No pudimos completar el acceso con Google.');

@@ -6,9 +6,11 @@ const request = require('supertest');
 const jwt = require('jsonwebtoken');
 const env = require('../../../src/config/env');
 const haciendaRoutes = require('../../../src/routes/hacienda.routes');
+const errorHandler = require('../../../src/middlewares/errorHandler');
 
 const app = express();
 app.use('/api/v1/hacienda', haciendaRoutes);
+app.use(errorHandler);
 
 const token = jwt.sign({
   id: '11111111-1111-4111-8111-111111111111',
@@ -64,6 +66,45 @@ describe('Hacienda routes', () => {
     }
   });
 
+  test('devuelve una tabla de cambio global para el convertidor', async () => {
+    fetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        result: 'success',
+        base_code: 'USD',
+        time_last_update_utc: 'Thu, 10 Dec 2026 00:02:32 +0000',
+        time_next_update_utc: 'Fri, 11 Dec 2026 00:26:22 +0000',
+        rates: { USD: 1, CRC: 442.5, EUR: 0.92 },
+      }),
+    });
+
+    const response = await request(app)
+      .get('/api/v1/hacienda/divisas?base=usd')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      baseCode: 'USD',
+      rates: { USD: 1, CRC: 442.5, EUR: 0.92 },
+      source: 'ExchangeRate-API',
+      stale: false,
+    });
+    expect(new URL(fetch.mock.calls[0][0]).href).toBe('https://open.er-api.com/v6/latest/USD');
+  });
+
+  test('describe claramente cuando no hay cotización en vivo y no existe caché', async () => {
+    fetch.mockRejectedValueOnce(new Error('upstream network detail'));
+
+    const response = await request(app)
+      .get('/api/v1/hacienda/divisas?base=EUR&refresh=true')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(503);
+    expect(response.body.mensaje).toBe('El servicio de divisas no está disponible. Inténtalo de nuevo en unos minutos.');
+    expect(response.body.mensaje).not.toContain('upstream network detail');
+  });
+
   test('rechaza parámetros inválidos antes de llamar a Hacienda', async () => {
     const historic = await request(app)
       .get('/api/v1/hacienda/tipo-cambio/dolar/historico?d=2026-01-08&h=2026-01-07')
@@ -74,10 +115,14 @@ describe('Hacienda routes', () => {
     const cabys = await request(app)
       .get('/api/v1/hacienda/cabys?q=producto&codigo=2132100000100')
       .set('Authorization', `Bearer ${token}`);
+    const exchange = await request(app)
+      .get('/api/v1/hacienda/divisas?base=USDX')
+      .set('Authorization', `Bearer ${token}`);
 
     expect(historic.status).toBe(400);
     expect(exemption.status).toBe(400);
     expect(cabys.status).toBe(400);
+    expect(exchange.status).toBe(400);
     expect(fetch).not.toHaveBeenCalled();
   });
 });

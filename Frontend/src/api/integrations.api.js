@@ -13,6 +13,9 @@ export const integrationsApi = {
     params: { d: desde, h: hasta },
   }),
   euroRate: () => httpClient.get('/hacienda/tipo-cambio/euro'),
+  currencyRates: (base = 'USD', refresh = false) => httpClient.get('/hacienda/divisas', {
+    params: { base, refresh },
+  }),
   exemption: (autorizacion) => httpClient.get('/hacienda/exoneraciones', {
     params: { autorizacion },
   }),
