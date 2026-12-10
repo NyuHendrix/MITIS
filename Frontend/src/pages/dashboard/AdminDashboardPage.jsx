@@ -1,17 +1,38 @@
-import { useState } from 'react';
-import { Activity, FileText, Play, RefreshCw, ShieldCheck, Sparkles, Users } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { FileText, RefreshCw, Sparkles, Users } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import MagicBento from '../../components/MagicBento.jsx';
+import { adminApi } from '../../api/admin.api.js';
+
+const numberFormat = new Intl.NumberFormat('es-CR');
 
 export default function AdminDashboardPage() {
   const { user } = useAuth();
-  const [syncing, setSyncing] = useState(false);
-  const sync = () => { setSyncing(true); window.setTimeout(() => setSyncing(false), 900); };
+  const [summary, setSummary] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadSummary = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      setSummary(await adminApi.summary());
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSummary();
+  }, [loadSummary]);
+
   const metrics = [
-    ['PYMES conectadas', '142', '+12 %', Users],
-    ['Consultas a Breidy', '12.840', '+8 %', Sparkles],
-    ['Archivos factura / CSV', '3.420', '+18 %', FileText],
-    ['Salud de automatizaciones', '3 / 3', 'Operativo', Activity]
+    ['Empresas registradas', summary ? numberFormat.format(summary.registeredCompanies) : '—', 'Con cuenta administradora', Users],
+    ['Consultas a Breidy', summary ? numberFormat.format(summary.breidyCalls) : '—', 'Ejecuciones registradas', Sparkles],
+    ['Cargas CSV', summary ? numberFormat.format(summary.csvLoads) : '—', 'Registros de importación', FileText],
+    ['Automatizaciones activas', summary ? `${summary.activeAutomations} / ${summary.totalAutomations}` : '—', 'Activas / configuradas', RefreshCw]
   ];
 
   const items = [
@@ -25,7 +46,7 @@ export default function AdminDashboardPage() {
             <div>
               <p>Panel de control</p>
               <h1>Administración y salud</h1>
-              <p>Todo está operando en un ritmo sereno.</p>
+              <p>Indicadores basados en registros reales, sin empresas de demostración.</p>
             </div>
             <img src="/src/img/chatBot.jpeg" alt="Breidy" />
           </section>
@@ -33,22 +54,19 @@ export default function AdminDashboardPage() {
             <div>
               <p>{user?.fullName || 'Administrador'} · San José</p>
               <h2>Resumen operativo</h2>
+              {error && <p role="alert">No se pudieron cargar las métricas: {error}</p>}
             </div>
             <div className="mitis-actions">
-              <button className="mitis-button secondary" onClick={sync} disabled={syncing}>
+              <button className="mitis-button secondary" onClick={loadSummary} disabled={loading}>
                 <RefreshCw size={15} />
-                {syncing ? 'Sincronizando…' : 'Sincronizar Todo'}
-              </button>
-              <button className="mitis-button primary">
-                <ShieldCheck size={15} />
-                Auditoría Exprés
+                {loading ? 'Actualizando…' : 'Actualizar métricas'}
               </button>
             </div>
           </div>
         </>
       )
     },
-    ...metrics.map(([label, value, delta, Icon]) => ({
+    ...metrics.map(([label, value, description, Icon]) => ({
       id: label,
       cardClassName: 'mitis-admin-bento__metric',
       content: (
@@ -58,51 +76,10 @@ export default function AdminDashboardPage() {
             <span><Icon size={16} /></span>
           </div>
           <strong>{value}</strong>
-          <small>{delta}</small>
+          <small>{description}</small>
         </article>
       )
-    })),
-    {
-      id: 'automations',
-      cardClassName: 'mitis-admin-bento__panel',
-      colSpan: 2,
-      content: (
-        <article className="mitis-card">
-          <h2>Flujos Automatizados Core <span className="mitis-admin-bento__accent">(n8n)</span></h2>
-          <p className="mitis-card__sub">Automatizaciones principales del nodo CR-01</p>
-          {[
-            ['Lectura de Facturas Electrónicas por Correo', 'Última ejecución hoy 06:18'],
-            ['Sincronización Diaria BCCR', 'Última ejecución hoy 06:00'],
-            ['Respaldo Sereno de Comprobantes', 'Última ejecución ayer 23:30']
-          ].map(([title, sub]) => (
-            <div className="mitis-flow" key={title}>
-              <span className="mitis-flow__icon"><Activity size={17} /></span>
-              <div><strong>{title}</strong><small>{sub}</small></div>
-              <button aria-label={`Ejecutar ${title}`}><Play size={14} /></button>
-            </div>
-          ))}
-        </article>
-      )
-    },
-    {
-      id: 'breidy',
-      cardClassName: 'mitis-admin-bento__panel',
-      colSpan: 2,
-      content: (
-        <article className="mitis-card">
-          <h2>Breidy AI</h2>
-          <p className="mitis-card__sub">Motor de IA e aislamiento de memoria</p>
-          <div className="mitis-engine">
-            {[['Motor de razonamiento', 92], ['Memoria contextual', 68], ['Aislamiento seguro', 100]].map(([label, width]) => (
-              <div className="mitis-engine__row" key={label}>
-                <span>{label} · {width}%</span>
-                <div><span style={{ width: `${width}%` }} /></div>
-              </div>
-            ))}
-          </div>
-        </article>
-      )
-    }
+    }))
   ];
 
   return (

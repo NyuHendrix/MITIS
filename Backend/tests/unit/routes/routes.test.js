@@ -86,6 +86,43 @@ describe('API routes', () => {
     expect(db.query.mock.calls[0][0]).toContain('WHERE organizacion_id = $1');
   });
 
+  test('returns real admin metrics and counts only organizations with active admin accounts', async () => {
+    db.query.mockResolvedValue({
+      rows: [{
+        registered_companies: 2,
+        breidy_calls: 4,
+        csv_loads: 3,
+        active_automations: 1,
+        total_automations: 2,
+      }],
+    });
+
+    const response = await request(app)
+      .get('/api/v1/admin/summary')
+      .set('Authorization', `Bearer ${makeToken()}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      registeredCompanies: 2,
+      breidyCalls: 4,
+      csvLoads: 3,
+      activeAutomations: 1,
+      totalAutomations: 2,
+    });
+    expect(db.query.mock.calls[0][0]).toContain("r.codigo = 'admin'");
+    expect(db.query.mock.calls[0][0]).toContain('JOIN public.usuarios AS u');
+    expect(db.query.mock.calls[0][1]).toEqual([organizationId]);
+  });
+
+  test('restricts platform registration metrics to admins', async () => {
+    const response = await request(app)
+      .get('/api/v1/admin/summary')
+      .set('Authorization', `Bearer ${makeToken({ rol: 'analista' })}`);
+
+    expect(response.status).toBe(403);
+    expect(db.query).not.toHaveBeenCalled();
+  });
+
   test('scopes and exposes the configured report CRON jobs', async () => {
     db.query.mockResolvedValue({
       rows: [{ codigo: 'reportes_15_dias', activo: true, hora_utc: '08:00:00' }],
