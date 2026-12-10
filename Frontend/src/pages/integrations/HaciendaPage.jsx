@@ -173,11 +173,14 @@ export default function HaciendaPage() {
                   }
                 };
               })}
-              size={66}
-              gap={18}
+              size={70}
+              gap={30}
               columns={3}
               labels="always"
               theme="light"
+              plate="tilt"
+              tilt={18}
+              spread={0.28}
               hover="lift"
               intro={false}
               tint="#ffffff"

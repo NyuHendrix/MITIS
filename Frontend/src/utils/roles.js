@@ -20,3 +20,15 @@ export const ROLE_LABELS = Object.freeze({
   [ROLES.CLIENT]: 'Cliente',
   [ROLES.AUDITOR]: 'Auditor'
 });
+
+const BACKEND_ROLE_MAP = Object.freeze({
+  analista: ROLES.COLLABORATOR,
+  vendedor: ROLES.CLIENT
+});
+
+export function normalizeRole(role) {
+  if (typeof role !== 'string') return null;
+  const normalizedRole = role.trim().toLowerCase();
+  if (Object.values(ROLES).includes(normalizedRole)) return normalizedRole;
+  return BACKEND_ROLE_MAP[normalizedRole] || null;
+}

@@ -4,10 +4,12 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarDays, CheckSquare, Clock3, Headphones, MessageCircle, Search, Send, ShieldCheck } from 'lucide-react';
 import LandingHeader from '../../components/landing/LandingHeader.jsx';
 import LandingFooter from '../../components/landing/LandingFooter.jsx';
+import accessRecoveryImage from '../../img/AccesoRecuperacion.jpeg';
+import productSupportImage from '../../img/SoporteDeProducto.jpeg';
 
 const HELP_TOPICS = [
-  { title: 'Acceso y cuenta', text: 'Recupera tu contraseña, ingresa con Google o conoce cómo proteger tu cuenta.', action: 'Ir a acceso', to: '/ingresar', icon: CheckSquare },
-  { title: 'Producto y datos', text: 'Encuentra orientación sobre CSV, facturas, Modo Evidencia y la bóveda local.', action: 'Abrir asistente', to: '/agentes/asistente-soporte', icon: Headphones }
+  { title: 'Acceso y recuperación', text: 'Recupera tu contraseña, ingresa con Google o conoce cómo proteger tu cuenta.', action: 'Ir a acceso', to: '/ingresar', icon: CheckSquare, image: accessRecoveryImage },
+  { title: 'Soporte de producto y cuenta', text: 'Encuentra orientación sobre CSV, facturas, Modo Evidencia y la bóveda local.', action: 'Abrir asistente', to: '/agentes/asistente-soporte', icon: Headphones, image: productSupportImage }
 ];
 
 const FAQS = [
@@ -41,12 +43,15 @@ export default function SupportPage() {
         </section>
 
         <section className="support-options" aria-label="Canales de soporte">
-          {HELP_TOPICS.map(({ title, text, action, to, icon: Icon }) => (
+          {HELP_TOPICS.map(({ title, text, action, to, icon: Icon, image }) => (
             <article className="support-option" key={title}>
-              <span className="support-option__icon"><Icon size={25} /></span>
-            <h2>{title === 'Acceso y cuenta' ? 'Acceso y recuperación' : 'Soporte de producto y cuenta'}</h2>
-              <p>{text}</p>
-              <Link className="btn btn--primary" to={to}>{action} <ArrowRight size={16} /></Link>
+              <img className="support-option__image" src={image} alt="" aria-hidden="true" />
+              <div className="support-option__content">
+                <span className="support-option__icon"><Icon size={25} /></span>
+                <h2>{title}</h2>
+                <p>{text}</p>
+                <Link className="btn btn--primary" to={to}>{action} <ArrowRight size={16} /></Link>
+              </div>
             </article>
           ))}
         </section>
