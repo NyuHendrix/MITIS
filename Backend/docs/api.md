@@ -531,3 +531,23 @@ curl "http://localhost:3000/api/v1/hacienda/tipo-cambio/dolar" \
 
 La interfaz `/integraciones` conserva las consultas de Hacienda e incluye calculadora y conversor de más de 160 monedas. Las conversiones usan cotizaciones indicativas globales de ExchangeRate-API; no sustituyen los tipos oficiales del BCCR o Hacienda. El backend mantiene las tasas una hora y puede devolver la última cotización guardada por hasta 24 horas si el proveedor no responde.
 
+## 8. Resumen administrativo
+
+### `GET /admin/summary`
+
+Devuelve métricas actuales desde PostgreSQL. Las empresas se cuentan una vez y solo si tienen una cuenta administradora asociada; los demás indicadores corresponden a la organización del usuario autenticado. No incluye organizaciones de prueba sin registro de administrador.
+
+**Roles:** `admin`.
+
+**Respuesta `200 OK`:**
+
+```json
+{
+  "registeredCompanies": 2,
+  "breidyCalls": 4,
+  "csvLoads": 3,
+  "activeAutomations": 1,
+  "totalAutomations": 2
+}
+```
+
