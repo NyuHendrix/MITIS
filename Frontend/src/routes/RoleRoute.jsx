@@ -10,6 +10,13 @@ import { useAuth } from '../context/AuthContext.jsx';
 export default function RoleRoute({ allow = [] }) {
   const { role } = useAuth();
   const location = useLocation();
-  if (!allow.includes(role)) return <Navigate to="/prohibido" state={{ from: location }} replace />;
+  const roleAliases = role === 'pyme'
+    ? ['pyme', 'client']
+    : role === 'colaborador'
+      ? ['colaborador', 'collaborator']
+      : [role];
+  if (!allow.some((allowedRole) => roleAliases.includes(allowedRole))) {
+    return <Navigate to="/prohibido" state={{ from: location }} replace />;
+  }
   return <Outlet />;
 }
