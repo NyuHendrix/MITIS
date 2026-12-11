@@ -9,6 +9,5 @@ export const adminApi = {
   },
   dataRequests: {
     list: (params) => httpClient.get('/admin/data-requests', { params }).then((value) => value.data || value)
-  },
-  n8nStatus: () => httpClient.get('/admin/n8n/status').then((value) => value.data || value)
+  }
 };

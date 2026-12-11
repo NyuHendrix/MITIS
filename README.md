@@ -14,7 +14,7 @@ MITIS es una plataforma operativa diseñada para pequeñas y medianas empresas q
 - 🧠 **Red de agentes especializados** — lector de facturas, analista de márgenes, narrador de reportes, chat con documentos, cumplimiento legal, mapeo de CSV y pulso operativo.
 - 📑 **Reportes ejecutivos** — generación de reportes periódicos con trazabilidad completa.
 - 🔒 **Gobernanza de datos personales** — cumplimiento con la Ley N.º 8968 de Costa Rica (consentimiento informado, revocación y anonimización).
-- ⚡ **Automatizaciones con n8n** — ingestas masivas, flujos de baja y envío de reportes sin tocar código.
+- ⚡ **Automatizaciones** — tareas programadas y reportes periódicos gestionados por MITIS.
 - 🏢 **Multi-tenant nativo** — cada organización opera en silencio absoluto mediante RLS en PostgreSQL y JWT con RBAC.
 
 ---
@@ -28,7 +28,6 @@ MITIS es una plataforma operativa diseñada para pequeñas y medianas empresas q
 | Base de datos | PostgreSQL (RLS + triggers de auditoría) |
 | Validación | Joi |
 | Seguridad | JWT, Helmet, express-rate-limit |
-| Automatización | n8n (webhooks + workflows) |
 | Agentes/IA | Orquestador propio (Breidy) con motor determinista |
 
 ---
@@ -50,8 +49,7 @@ proyectoFinal/
 │   ├── src/           # API, modelos, controladores, middlewares, agentes
 │   ├── database/      # Scripts SQL complementarios
 │   ├── supabase/      # Configuracion, migraciones y seed local
-│   ├── docs/          # Documentación técnica (API, seguridad, agentes, n8n, gobernanza)
-│   └── n8n/           # Workflows versionados en JSON
+│   └── docs/          # Documentación técnica (API, seguridad, agentes, gobernanza)
 └── README.md
 ```
 
@@ -94,7 +92,6 @@ Toda la documentación técnica está en `Backend/docs/`:
 - [`security.md`](Backend/docs/security.md) — JWT, RBAC, RLS, Joi, rate limiting, Helmet y gestión de secretos.
 - [`agentes.md`](Backend/docs/agentes.md) — descripción de los 8 agentes, su rol y consultas; Breidy como orquestador.
 - [`mcp.md`](Backend/docs/mcp.md) — servidor MCP propio, autenticación, herramientas y límites.
-- [`n8n.md`](Backend/docs/n8n.md) — workflows de automatización, disparadores y pasos.
 - [`governance-ley-8968.md`](Backend/docs/governance-ley-8968.md) — principio de consentimiento, versionado de términos, flujo de baja y auditoría.
 - [`erp-adaptable.md`](Backend/docs/erp-adaptable.md) — módulos ERP adaptables, API, configuración y seguridad.
 

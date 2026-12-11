@@ -190,7 +190,7 @@ const crearVentaSchema = Joi.object({
 
 - No incluyas `password_hash` ni tokens en respuestas JSON, ni siquiera en errores de desarrollo.
 - El `errorHandler` actual ya oculta detalles en producción; mantén esa práctica.
-- Redacta datos personales (nombre, correo, cédula) de logs y trazas de error antes de persistirlos o enviarlos a servicios externos (IA, n8n, etc.).
+- Redacta datos personales (nombre, correo, cédula) de logs y trazas de error antes de persistirlos o enviarlos a servicios externos (IA, etc.).
 
 ---
 
@@ -339,7 +339,7 @@ app.use(helmet.xContentTypeOptions());
 
 ## 6. Scripts de terceros y consentimiento
 
-MITIS integra agentes de IA (Groq/OpenRouter), n8n, BCCR y Hacienda. Aplica estas reglas:
+MITIS integra agentes de IA (Groq/OpenRouter), BCCR y Hacienda. Aplica estas reglas:
 
 1. **Inventario**: mantén un registro de cada script/SDK externo, su propósito y datos enviados.
 2. **Consentimiento (Ley 8968)**: cualquier script de analytics o tracking no esencial debe estar bloqueado hasta que el usuario otorgue consentimiento informado. El `ConsentContext` del frontend debe bloquear la carga del script, no solo ocultar la UI.
@@ -349,7 +349,7 @@ MITIS integra agentes de IA (Groq/OpenRouter), n8n, BCCR y Hacienda. Aplica esta
            integrity="sha384-..."
            crossorigin="anonymous"></script>
    ```
-4. **Preferencia por primer party**: cuando sea posible, evita cargar SDKs completos de terceros si una integración vía webhook/API propio (como con n8n) satisface el requerimiento.
+4. **Preferencia por primer party**: cuando sea posible, evita cargar SDKs completos de terceros si una integración vía API propio satisface el requerimiento.
 
 ---
 

@@ -5,12 +5,11 @@ ALTER TABLE public.roles
 
 ALTER TABLE public.roles
     ADD CONSTRAINT roles_codigo_check
-    CHECK (codigo IN ('admin', 'pyme', 'colaborador', 'analista', 'vendedor', 'auditor'));
+    CHECK (codigo IN ('admin', 'pyme', 'analista', 'vendedor', 'auditor'));
 
 INSERT INTO public.roles (codigo, nombre, descripcion)
 VALUES
-    ('pyme', 'PYME', 'Gestiona su propia empresa y colaboradores.'),
-    ('colaborador', 'Colaborador', 'Accede solo a la informacion y tareas asignadas.')
+    ('pyme', 'PYME', 'Gestiona su propia empresa y colaboradores.')
 ON CONFLICT (codigo) DO UPDATE
 SET nombre = EXCLUDED.nombre,
     descripcion = EXCLUDED.descripcion;
@@ -153,7 +152,7 @@ BEGIN
     ELSIF v_role = 'pyme' THEN
         v_org_role_id := (SELECT id_rol FROM public.roles WHERE codigo = 'pyme');
     ELSE
-        v_org_role_id := (SELECT id_rol FROM public.roles WHERE codigo = 'colaborador');
+        v_org_role_id := (SELECT id_rol FROM public.roles WHERE codigo = 'analista');
     END IF;
 
     IF v_company_id IS NOT NULL THEN
@@ -250,6 +249,7 @@ CREATE POLICY profiles_own_insert ON public.profiles
     WITH CHECK (
         id = auth.uid()
         AND role IN ('pyme', 'colaborador')
+        AND company_id IS NOT DISTINCT FROM public.current_user_company_id()
     );
 
 CREATE POLICY profiles_own_update ON public.profiles
@@ -265,6 +265,7 @@ CREATE POLICY profiles_own_update ON public.profiles
         (
             id = auth.uid()
             AND role = public.current_user_role()
+            AND company_id IS NOT DISTINCT FROM public.current_user_company_id()
         )
         OR (
             public.current_user_role() = 'pyme'

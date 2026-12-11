@@ -40,8 +40,6 @@ module.exports = {
   haciendaUsuario: process.env.HACIENDA_USUARIO,
   haciendaClave: process.env.HACIENDA_CLAVE,
   haciendaEnv: process.env.HACIENDA_ENV || 'sandbox',
-  n8nWebhookUrl: process.env.N8N_WEBHOOK_URL,
-  n8nApiKey: process.env.N8N_API_KEY,
   googleGmailClientId: process.env.GOOGLE_GMAIL_CLIENT_ID,
   googleGmailClientSecret: process.env.GOOGLE_GMAIL_CLIENT_SECRET,
   googleGmailRefreshToken: process.env.GOOGLE_GMAIL_REFRESH_TOKEN,
