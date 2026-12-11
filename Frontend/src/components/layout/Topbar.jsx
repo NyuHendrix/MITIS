@@ -9,7 +9,7 @@ import CommandPalette from '../navigation/CommandPalette.jsx';
 import GooeyNav from '../GooeyNav.jsx';
 
 export default function Topbar() {
-  const { user, setDemoRole } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
@@ -103,14 +103,6 @@ export default function Topbar() {
         <div className="mitis-topbar__right">
           <div className="mitis-bccr"><small>BCCR</small><span>Compra ₡512,40 · Venta ₡519,85</span></div>
           <span className="mitis-sync">Sincronizado ATV</span>
-          {import.meta.env.DEV && (
-            <label className="mitis-role-demo" aria-label="Rol de demostración">
-              <span>Rol demo</span>
-              <select value={user?.role || ROLES.ADMIN} onChange={(event) => setDemoRole(event.target.value)}>
-                {Object.values(ROLES).map((role) => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}
-              </select>
-            </label>
-          )}
           <button
             className="mitis-icon-button mitis-theme-toggle"
             type="button"
