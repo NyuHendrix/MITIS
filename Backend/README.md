@@ -13,6 +13,38 @@ La cookie de sesion es temporal del navegador; cerrar el navegador normalmente
 la elimina, y el backend limita la validez de la sesion a ocho horas. El cierre
 explicito tambien revoca la fila y limpia la cookie.
 
+## Variables de entorno
+
+Hay dos archivos separados porque el backend y Vite se ejecutan en procesos distintos:
+
+- `Backend/.env` contiene configuración privada del servidor Node: `DATABASE_URL`,
+  `JWT_SECRET` y secretos de proveedores. Cópialo de `Backend/.env.example`.
+- `Frontend/.env` contiene únicamente variables `VITE_*`; Vite las publica en el
+  navegador. Nunca pongas aquí contraseñas PostgreSQL, `service_role`, claves secretas
+  de proveedores, `JWT_SECRET` ni `SUPABASE_DB_PASSWORD`. Para Supabase usa solo la
+  URL y la publishable key (`sb_publishable_...`) o la antigua `anon`.
+- `DATABASE_URL` es el URI de conexión PostgreSQL usado por la aplicación. No es la
+  URL HTTP del proyecto Supabase ni la contraseña de tu cuenta.
+- `SUPABASE_DB_PASSWORD` es la contraseña PostgreSQL del proyecto y se usa solo al
+  desplegar migraciones remotas con Supabase CLI. No es la contraseña del correo.
+  Configúrala temporalmente en la terminal que ejecuta el CLI; no pertenece a ninguno
+  de los dos archivos `.env` y no es necesaria para arrancar el backend.
+
+Para registrar la contraseña de base de datos de forma temporal en PowerShell:
+
+```powershell
+$securePassword = Read-Host "Contraseña PostgreSQL de Supabase" -AsSecureString
+$passwordPtr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePassword)
+$env:SUPABASE_DB_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPtr)
+[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPtr)
+npx supabase db push --remote
+Remove-Item Env:SUPABASE_DB_PASSWORD
+```
+
+La variable solo queda en esa sesión de PowerShell y no se escribe en `.env`, en el
+historial ni en el repositorio. Usa `npx supabase db push --remote --dry-run` primero
+si quieres revisar qué migraciones se aplicarían.
+
 Para validar y desplegar:
 
 ```powershell
