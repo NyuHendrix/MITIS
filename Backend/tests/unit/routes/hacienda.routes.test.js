@@ -73,8 +73,8 @@ describe('Hacienda routes', () => {
       json: async () => ({
         result: 'success',
         base_code: 'USD',
-        time_last_update_utc: 'Thu, 10 Dec 2026 00:02:32 +0000',
-        time_next_update_utc: 'Fri, 11 Dec 2026 00:26:22 +0000',
+        time_last_update_utc: new Date().toUTCString(),
+        time_next_update_utc: new Date(Date.now() + 60 * 60 * 1000).toUTCString(),
         rates: { USD: 1, CRC: 442.5, EUR: 0.92 },
       }),
     });
