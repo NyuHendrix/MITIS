@@ -1,31 +1,18 @@
 /**
  * @module src/pages/public/LandingPage
- * @responsibility Portada premium con hero, estanterías y banda promocional.
+ * @responsibility Portada pública con hero, catálogo curado, confianza y planes.
  */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Sparkles, ShieldCheck, Zap, Check } from 'lucide-react';
+import AnimatedContent from '../../components/AnimatedContent.jsx';
 import HeroCarousel from '../../components/landing/HeroCarousel.jsx';
-import ContentShelf from '../../components/landing/ContentShelf.jsx';
+import CatalogCard from '../../components/landing/CatalogCard.jsx';
 import DetailDialog from '../../components/landing/DetailDialog.jsx';
 import LandingHeader from '../../components/landing/LandingHeader.jsx';
 import LandingFooter from '../../components/landing/LandingFooter.jsx';
-import AccordionGallery from '../../components/AccordionGallery.jsx';
 import Topography from '../../components/Topography.jsx';
 import { COLLECTIONS, PLANS, getItemsBySlugs } from '../../data/landingData.js';
-import breidyImage from '../../img/chatBot.jpeg';
-import invoiceImage from '../../img/screen-1.png';
-import marginImage from '../../img/screen-2.png';
-import reportsImage from '../../img/screen-3.png';
-import privacyImage from '../../img/screen-4.png';
-
-const GALLERY_ITEMS = [
-  { image: breidyImage, label: 'Breidy · Asistente IA', alt: 'Asistente Breidy de MITIS' },
-  { image: invoiceImage, label: 'Lector de facturas', alt: 'Módulo lector de facturas electrónicas' },
-  { image: marginImage, label: 'Análisis de margen', alt: 'Módulo de análisis de margen' },
-  { image: reportsImage, label: 'Narrador de reportes', alt: 'Módulo narrador de reportes' },
-  { image: privacyImage, label: 'Protección de datos', alt: 'Módulo de cumplimiento y protección de datos' }
-];
 
 const formatMonthlyPrice = (plan) => new Intl.NumberFormat('es-CR', {
   style: 'currency',
@@ -35,6 +22,9 @@ const formatMonthlyPrice = (plan) => new Intl.NumberFormat('es-CR', {
 
 export default function LandingPage() {
   const [dialogItem, setDialogItem] = useState(null);
+  const [activeCollectionId, setActiveCollectionId] = useState(COLLECTIONS[0].id);
+  const activeCollection = COLLECTIONS.find(({ id }) => id === activeCollectionId) ?? COLLECTIONS[0];
+  const activeItems = getItemsBySlugs(activeCollection.itemSlugs);
 
   return (
     <div className="land-page land-page--home">
@@ -62,73 +52,89 @@ export default function LandingPage() {
       <main id="main-content">
         <HeroCarousel />
 
-        <section className="land-gallery" aria-labelledby="gallery-title">
-          <div className="land-gallery__head">
-            <h2 id="gallery-title">Herramientas para operar con más calma</h2>
-            <p>Explora algunas de las capacidades que reúnen tus datos, automatización y análisis.</p>
-          </div>
-          <div className="land-gallery__content">
-            <AccordionGallery
-              items={GALLERY_ITEMS}
-              defaultIndex={0}
-              accentColor="#c8e2d0"
-              overlayColor="#15231c"
-              height={380}
-              gap={12}
-              radius={18}
-              expandRatio={0.48}
-              className="land-gallery__accordion"
-              ariaLabel="Galería visual de herramientas MITIS"
-            />
+        <section className="land-discovery" aria-labelledby="discovery-title">
+          <div className="land-discovery__inner">
+            <AnimatedContent className="land-discovery__intro" distance={28} duration={0.65}>
+              <div>
+                <span className="land-eyebrow">Herramientas para cada momento</span>
+                <h2 id="discovery-title">Menos tareas repetidas. Más claridad para decidir.</h2>
+              </div>
+              <div className="land-discovery__summary">
+                <p>Explora soluciones prácticas para ordenar tus datos, cuidar tu operación y avanzar a tu ritmo.</p>
+                <Link to="/explorar">Explorar catálogo <ArrowRight size={16} aria-hidden="true" /></Link>
+              </div>
+            </AnimatedContent>
+
+            <div className="land-discovery__filters" role="group" aria-label="Filtrar herramientas por necesidad">
+              {COLLECTIONS.map((collection) => (
+                <button
+                  type="button"
+                  key={collection.id}
+                  className={`land-discovery__filter${activeCollectionId === collection.id ? ' is-active' : ''}`}
+                  aria-pressed={activeCollectionId === collection.id}
+                  onClick={() => setActiveCollectionId(collection.id)}
+                >
+                  {collection.title}
+                </button>
+              ))}
+            </div>
+
+            <div className="land-discovery__selection" aria-live="polite">
+              <div>
+                <span>{activeCollection.description}</span>
+                <strong>{String(activeItems.length).padStart(2, '0')} herramientas</strong>
+              </div>
+              <Link to={`/explorar?coleccion=${activeCollection.slug}`}>
+                Ver colección <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            </div>
+
+            <AnimatedContent
+              key={activeCollection.id}
+              className="land-discovery__grid"
+              distance={24}
+              duration={0.55}
+              stagger={0.1}
+            >
+              {activeItems.map((item) => (
+                <CatalogCard key={item.slug} item={item} onInfo={setDialogItem} />
+              ))}
+            </AnimatedContent>
           </div>
         </section>
-
-        <section className="land-promo" aria-labelledby="promo-title">
-          <div className="land-promo__content">
-            <Sparkles size={28} aria-hidden="true" />
-            <h2 id="promo-title">Prueba MITIS sin prisa</h2>
-            <p>14 días de acceso completo. Sin tarjeta. Sin compromiso.</p>
-            <Link className="btn btn--primary" to="/planes">Comenzar prueba <ArrowRight size={16} /></Link>
-          </div>
-        </section>
-
-        {COLLECTIONS.map((collection) => (
-          <ContentShelf
-            key={collection.id}
-            title={collection.title}
-            description={collection.description}
-            items={getItemsBySlugs(collection.itemSlugs)}
-            onInfo={setDialogItem}
-            seeAllLink={`/explorar?coleccion=${collection.slug}`}
-          />
-        ))}
 
         <section className="land-trust" aria-labelledby="trust-title">
-          <h2 id="trust-title">Diseñado para la calma operativa</h2>
-          <div className="land-trust__grid">
-            <article>
-              <Zap size={22} aria-hidden="true" />
-              <h3>Automatización consciente</h3>
-              <p>Los agentes hacen el trabajo repetitivo para que tú decidas con claridad.</p>
-            </article>
-            <article>
-              <ShieldCheck size={22} aria-hidden="true" />
-              <h3>Seguridad conforme a la Ley 8968</h3>
-              <p>Tus datos están cifrados y nunca se usan para entrenar modelos.</p>
-            </article>
-            <article>
-              <Sparkles size={22} aria-hidden="true" />
-              <h3>Inteligencia explicable</h3>
-              <p>Cada respuesta de Breidy muestra sus fuentes y el modo evidencia cuando lo necesitas.</p>
-            </article>
+          <div className="land-trust__inner">
+            <AnimatedContent className="land-trust__intro" distance={24} duration={0.65}>
+              <span className="land-eyebrow">Tecnología con intención</span>
+              <h2 id="trust-title">Diseñada para que trabajes con más calma.</h2>
+              <p>Automatización útil, controles claros y respuestas que puedes verificar.</p>
+            </AnimatedContent>
+            <AnimatedContent className="land-trust__grid" distance={20} duration={0.55} stagger={0.12}>
+              <article>
+                <Zap size={21} aria-hidden="true" />
+                <h3>Automatización con criterio</h3>
+                <p>Menos captura y tareas repetidas; más tiempo para decidir.</p>
+              </article>
+              <article>
+                <ShieldCheck size={21} aria-hidden="true" />
+                <h3>Tus datos, siempre tuyos</h3>
+                <p>Cifrados y protegidos con controles alineados a la Ley 8968.</p>
+              </article>
+              <article>
+                <Sparkles size={21} aria-hidden="true" />
+                <h3>Respuestas verificables</h3>
+                <p>Breidy muestra sus fuentes y te permite revisar la evidencia.</p>
+              </article>
+            </AnimatedContent>
           </div>
         </section>
 
         <section className="land-plans-preview" aria-labelledby="plans-preview-title">
           <div className="land-plans-preview__head">
-            <span>Opciones para cada etapa</span>
-            <h2 id="plans-preview-title">Elige la capacidad que necesita tu operación</h2>
-            <p>Compara comprobantes, usuarios y herramientas en los planes MITIS.</p>
+            <span className="land-eyebrow">Planes simples, sin sorpresas</span>
+            <h2 id="plans-preview-title">Empieza con lo esencial. Escala cuando estés listo.</h2>
+            <p>Encuentra el espacio que necesita tu operación hoy.</p>
           </div>
           <div className="land-plans-preview__grid">
             {PLANS.map((plan) => (
@@ -144,7 +150,7 @@ export default function LandingPage() {
                   <span>/ mes</span>
                 </div>
                 <ul>
-                  {plan.features.slice(0, 2).map((feature) => (
+                  {plan.features.slice(0, 3).map((feature) => (
                     <li key={feature}><Check size={15} aria-hidden="true" />{feature}</li>
                   ))}
                 </ul>
@@ -155,6 +161,7 @@ export default function LandingPage() {
             ))}
           </div>
           <div className="land-plans-preview__footer">
+            <p>Todos los planes incluyen 14 días de prueba, sin tarjeta ni compromiso.</p>
             <Link className="btn btn--primary" to="/planes">Comparar todos los planes <ArrowRight size={16} /></Link>
           </div>
         </section>
