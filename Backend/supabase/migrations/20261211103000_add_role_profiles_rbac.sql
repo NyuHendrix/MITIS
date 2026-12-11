@@ -212,6 +212,24 @@ CREATE POLICY companies_pyme_select ON public.companies
         AND id = public.current_user_company_id()
     );
 
+CREATE POLICY companies_pyme_update ON public.companies
+    FOR UPDATE TO authenticated
+    USING (
+        public.current_user_role() = 'pyme'
+        AND id = public.current_user_company_id()
+    )
+    WITH CHECK (
+        public.current_user_role() = 'pyme'
+        AND id = public.current_user_company_id()
+    );
+
+CREATE POLICY companies_colaborador_select ON public.companies
+    FOR SELECT TO authenticated
+    USING (
+        public.current_user_role() = 'colaborador'
+        AND id = public.current_user_company_id()
+    );
+
 CREATE POLICY profiles_admin_all ON public.profiles
     FOR ALL TO authenticated
     USING (public.current_user_role() = 'admin')
@@ -229,7 +247,10 @@ CREATE POLICY profiles_own_select ON public.profiles
 
 CREATE POLICY profiles_own_insert ON public.profiles
     FOR INSERT TO authenticated
-    WITH CHECK (id = auth.uid() AND role = public.current_user_role());
+    WITH CHECK (
+        id = auth.uid()
+        AND role IN ('pyme', 'colaborador')
+    );
 
 CREATE POLICY profiles_own_update ON public.profiles
     FOR UPDATE TO authenticated
@@ -279,8 +300,8 @@ CREATE POLICY collaborators_own_select ON public.collaborators
 REVOKE ALL ON TABLE public.companies FROM anon, authenticated;
 REVOKE ALL ON TABLE public.profiles FROM anon, authenticated;
 REVOKE ALL ON TABLE public.collaborators FROM anon, authenticated;
-GRANT SELECT ON public.companies TO authenticated;
-GRANT SELECT ON public.profiles TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.companies TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.profiles TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.collaborators TO authenticated;
 
 COMMIT;

@@ -15,12 +15,17 @@ La interfaz queda disponible en `http://localhost:5173`.
 ## Variables de entorno
 
 - `VITE_API_URL`: base del backend Express; predeterminado `http://localhost:3000/api/v1`.
+- `VITE_PAYMENTS_API_URL`: base de pagos; predeterminado `http://localhost:3000/api`.
+- `VITE_PAYPAL_CLIENT_ID`: identificador público de PayPal para cargar el SDK; no es el secret.
 - `VITE_USE_MOCKS=true`: usa datos simulados en memoria, sin requerir el backend.
 - `VITE_USE_MOCKS=false`: usa la API real y JWT.
-- `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`: Supabase Auth para Google OAuth. Obtén la URL del proyecto y la clave publicable (`sb_publishable_...`) desde el panel de Supabase (diálogo **Connect** o configuración de API) y colócalas en `Frontend/.env`. También se acepta la clave heredada `anon`; nunca uses `service_role` ni una clave secreta en el frontend.
-- `VITE_ENABLE_DEMO=false`: conserva el modo demo separado de las llamadas principales.
+- `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`: URL y publishable key (`sb_publishable_...`) de Supabase Auth. También se acepta la clave heredada `anon`.
+- `VITE_ENABLE_DEMO=false`: habilita solo los indicadores de demostración donde se implemente explícitamente; no cambia el origen de autenticación.
 
-Nunca agregues secretos al frontend.
+Vite publica todos los valores `VITE_*` dentro del JavaScript del navegador. Nunca
+coloques aquí contraseñas, `service_role`, claves secretas de proveedores, claves JWT
+ni `SUPABASE_DB_PASSWORD`. Esas variables, junto con `DATABASE_URL`, pertenecen a
+`Backend/.env` (ver `Backend/README.md`).
 
 ### Acceso con Google
 
@@ -46,7 +51,8 @@ se guardan y deben volver a ingresarse después de una recarga.
 - Cliente/contador: panel, reportes compartidos y Breidy.
 - Auditor: panel, bitácoras e integraciones en solo lectura.
 
-En desarrollo aparece un selector **Rol demo** en la barra superior.
+El modo de demostración se habilita aparte de la autenticación real; `VITE_USE_MOCKS`
+debe ser `false` para usar el backend real.
 
 ## Scripts
 
