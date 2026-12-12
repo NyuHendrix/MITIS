@@ -1,51 +1,77 @@
 const express = require('express');
-const { google } = require('googleapis');
+const jwt = require('jsonwebtoken');
+const env = require('../config/env');
+const verifyJWT = require('../middlewares/verifyJWT');
+const {
+  createGoogleOAuthClient,
+} = require('../services/google/googleWorkspace.service');
+const { updateGoogleTokensInDb } = require('../services/google/googleTokens.service');
 
 const router = express.Router();
-
-const oauth2Client = new google.auth.OAuth2(
-  process.env.GOOGLE_CLIENT_ID,
-  process.env.GOOGLE_CLIENT_SECRET,
-  process.env.GOOGLE_WORKSPACE_REDIRECT_URI
-);
 
 const SCOPES = [
   'https://www.googleapis.com/auth/spreadsheets',
   'https://www.googleapis.com/auth/drive.file',
   'https://www.googleapis.com/auth/calendar.events',
-  'https://www.googleapis.com/auth/gmail.send'
+  'https://www.googleapis.com/auth/gmail.send',
 ];
+const OAUTH_STATE_PURPOSE = 'google_workspace_oauth';
 
-// 1. El usuario (ya logueado con Supabase) entra aquí para vincular sus APIs de Google
-router.get('/connect', (req, res) => {
-  // Pasa el userId de Supabase (idealmente validado por middleware/JWT) en state
-  const { userId } = req.query;
-
-  const authUrl = oauth2Client.generateAuthUrl({
-    access_type: 'offline', // Indispensable para recibir refresh_token
-    prompt: 'consent',      // Fuerza el envío del refresh_token en la primera vinculación
-    scope: SCOPES,
-    state: String(userId || '')
-  });
-
-  res.redirect(authUrl);
+router.get('/connect', verifyJWT, (req, res, next) => {
+  try {
+    const state = jwt.sign(
+      { userId: req.usuario.id, purpose: OAUTH_STATE_PURPOSE },
+      env.jwtSecret,
+      { algorithm: 'HS256', expiresIn: '10m' }
+    );
+    const authUrl = createGoogleOAuthClient().generateAuthUrl({
+      access_type: 'offline',
+      prompt: 'consent',
+      scope: SCOPES,
+      state,
+    });
+    return res.redirect(authUrl);
+  } catch (error) {
+    return next(error);
+  }
 });
 
-// 2. Callback real que recibe el ?code=... desde Google
 router.get('/callback', async (req, res) => {
-  const { code } = req.query;
+  const failureUrl = `${env.frontendUrl}/configuracion/integraciones?google=error`;
+  const { code, state, error: authorizationError } = req.query;
 
-  if (!code) {
-    return res.status(400).send('Falta el código de autorización de Google.');
+  if (
+    authorizationError
+    || typeof code !== 'string'
+    || code.length > 4096
+    || typeof state !== 'string'
+    || state.length > 4096
+  ) {
+    console.error('Google OAuth no completó la autorización.', {
+      code: authorizationError ? 'GOOGLE_AUTHORIZATION_DENIED' : 'GOOGLE_OAUTH_CALLBACK_INVALID',
+    });
+    return res.redirect(failureUrl);
   }
 
   try {
-    await oauth2Client.getToken(String(code));
+    const statePayload = jwt.verify(state, env.jwtSecret, { algorithms: ['HS256'] });
+    if (
+      typeof statePayload !== 'object'
+      || statePayload.purpose !== OAUTH_STATE_PURPOSE
+      || typeof statePayload.userId !== 'string'
+    ) {
+      return res.redirect(failureUrl);
+    }
 
-    res.redirect(`${process.env.FRONTEND_URL}/configuracion/integraciones?google=connected`);
+    const oauth2Client = createGoogleOAuthClient();
+    const { tokens } = await oauth2Client.getToken(code);
+    await updateGoogleTokensInDb(statePayload.userId, tokens);
+    return res.redirect(`${env.frontendUrl}/configuracion/integraciones?google=connected`);
   } catch (error) {
-    console.error('Error intercambiando el código OAuth:', error);
-    res.redirect(`${process.env.FRONTEND_URL}/configuracion/integraciones?google=error`);
+    console.error('Error completando la vinculación de Google Workspace.', {
+      code: error.code || error.name || 'GOOGLE_OAUTH_CALLBACK_FAILED',
+    });
+    return res.redirect(failureUrl);
   }
 });
 

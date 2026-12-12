@@ -44,4 +44,8 @@ module.exports = {
   googleGmailClientSecret: process.env.GOOGLE_GMAIL_CLIENT_SECRET,
   googleGmailRefreshToken: process.env.GOOGLE_GMAIL_REFRESH_TOKEN,
   googleGmailSender: process.env.GOOGLE_GMAIL_SENDER,
+  googleClientId: process.env.GOOGLE_CLIENT_ID,
+  googleClientSecret: process.env.GOOGLE_CLIENT_SECRET,
+  googleWorkspaceRedirectUri: process.env.GOOGLE_WORKSPACE_REDIRECT_URI,
+  tokenEncryptionKey: process.env.TOKEN_ENCRYPTION_KEY,
 };

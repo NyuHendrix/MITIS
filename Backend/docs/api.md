@@ -551,3 +551,66 @@ Devuelve métricas actuales desde PostgreSQL. Las empresas se cuentan una vez y 
 }
 ```
 
+## 9. Google Workspace
+
+La conexión de Workspace es independiente del inicio de sesión con Google de Supabase.
+El usuario debe tener una sesión MITIS activa para iniciar la vinculación; el
+`userId` se obtiene de esa sesión y no se acepta desde el cliente. Aplica la
+migración `20261211194753_google_workspace_tokens.sql` y configura en
+`Backend/.env`:
+
+```env
+GOOGLE_CLIENT_ID=...
+GOOGLE_CLIENT_SECRET=...
+GOOGLE_WORKSPACE_REDIRECT_URI=http://localhost:3000/api/v1/google/oauth/callback
+TOKEN_ENCRYPTION_KEY=<64 caracteres hexadecimales>
+```
+
+Genera la clave de cifrado una sola vez con
+`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+Guárdala en un gestor de secretos; perderla impide descifrar las vinculaciones
+existentes. Los access tokens y refresh tokens se cifran con AES-256-GCM en el
+esquema privado `mitis_private`, que no está expuesto por la Data API.
+
+Abre `GET /api/v1/google/oauth/connect` en el navegador autenticado. Al aceptar
+los permisos de Google, el callback persiste los tokens y devuelve al usuario a
+la pantalla de integraciones. Si la autorización se revoca, los endpoints
+responden `401 GOOGLE_AUTH_REVOKED`; si no hay cuenta vinculada, responden
+`409 GOOGLE_ACCOUNT_NOT_CONNECTED`.
+
+### Agregar filas a Sheets
+
+**`POST /google/automation/sheets/append`**
+
+```bash
+curl -X POST http://localhost:3000/api/v1/google/automation/sheets/append \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"spreadsheetId":"ID_DE_LA_HOJA","range":"Movimientos!A:C","values":[["2026-12-11","Pago de servicio",12500]]}'
+```
+
+### Enviar correo con Gmail
+
+**`POST /google/automation/gmail/send`**
+
+```bash
+curl -X POST http://localhost:3000/api/v1/google/automation/gmail/send \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"to":"proveedor@example.com","subject":"Recordatorio de pago","text":"El pago vence el 20 de diciembre."}'
+```
+
+Para comprobar la renovación automática, usa la integración después de que
+expire el access token. El cliente OAuth renueva la sesión usando el refresh
+token y persiste el nuevo access token cifrado. En Supabase SQL Editor se puede
+verificar que cambió la fecha de expiración sin mostrar los tokens:
+
+```sql
+SELECT user_id, access_token_expires_at, updated_at
+FROM mitis_private.google_workspace_tokens;
+```
+
+La implementación solo usa APIs de Google Workspace y no configura facturación
+de Google Cloud. Los límites de cuota y los requisitos de consentimiento de
+OAuth de Google siguen aplicando.
+
