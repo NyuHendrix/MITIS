@@ -26,8 +26,8 @@ describe('Métricas API', () => {
   beforeEach(() => db.query.mockReset());
 
   test('calcula resumen desde ventas de la organización autenticada', async () => {
-    db.query
-      .mockResolvedValueOnce({
+    const queryResults = [
+      {
         rows: [{
           ventas_actuales: '1000',
           ventas_anteriores: '800',
@@ -38,8 +38,15 @@ describe('Métricas API', () => {
           costos_faltantes_actual: '0',
           costos_faltantes_anterior: '0',
         }],
-      })
-      .mockResolvedValueOnce({ rows: [{ nombre: 'Producto A', ventas: '600' }] });
+      },
+      { rows: [{ nombre: 'Producto A', ventas: '600' }] },
+    ];
+    let resultIndex = 0;
+    db.query.mockImplementation(async (sql) => (
+      sql.includes('SELECT estado_suscripcion')
+        ? { rows: [{ estado_suscripcion: 'active' }] }
+        : queryResults[resultIndex++]
+    ));
 
     const response = await request(app)
       .get('/api/v1/metrics/summary')
@@ -55,13 +62,15 @@ describe('Métricas API', () => {
       deltas: { totalSales: 25, avgTicket: 25, grossMargin: 5 },
     });
     expect(db.query.mock.calls.every(([, parameters]) => parameters[0] === organizationId)).toBe(true);
-    expect(db.query.mock.calls[0][0]).toContain('v.organizacion_id = $1');
+    expect(db.query.mock.calls[1][0]).toContain('v.organizacion_id = $1');
   });
 
   test('retorna tendencia mensual sin inventar margen cuando faltan costos', async () => {
-    db.query.mockResolvedValue({
-      rows: [{ month: 'Dic', ventas: '900', margen: null }],
-    });
+    db.query.mockImplementation(async (sql) => (
+      sql.includes('SELECT estado_suscripcion')
+        ? { rows: [{ estado_suscripcion: 'active' }] }
+        : { rows: [{ month: 'Dic', ventas: '900', margen: null }] }
+    ));
 
     const response = await request(app)
       .get('/api/v1/metrics/trend')

@@ -1,4 +1,5 @@
 const path = require('path');
+const { ORDEN_PREFERENCIA, normalizarProveedor } = require('./proveedoresIa');
 
 require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
 
@@ -13,11 +14,23 @@ if (!/^postgres(?:ql)?:\/\//i.test(process.env.DATABASE_URL)) {
   throw new Error('DATABASE_URL debe ser una cadena de conexión PostgreSQL (postgresql://...), no la URL HTTP de Supabase.');
 }
 
-const aiProvider = process.env.KIMI_API_KEY ? 'kimi' : (process.env.AI_PROVIDER || 'groq');
-const aiModel = process.env.KIMI_MODEL
-  || (aiProvider === 'kimi'
-    ? (process.env.KIMI_API_KEY ? 'kimi-k3.1-pro' : (process.env.AI_MODEL || 'kimi-k3.1-pro'))
-    : (process.env.AI_MODEL || 'openai/gpt-oss-120b'));
+const aiKeys = {
+  kimi: process.env.KIMI_API_KEY,
+  groq: process.env.GROQ_API_KEY,
+  openrouter: process.env.OPENROUTER_API_KEY,
+  gemini: process.env.GEMINI_API_KEY,
+};
+
+const proveedorDeclarado = normalizarProveedor(process.env.AI_PROVIDER);
+const proveedorConClave = ORDEN_PREFERENCIA.find((nombre) => Boolean(aiKeys[nombre]));
+const aiProvider = (process.env.KIMI_API_KEY && 'kimi')
+  || proveedorDeclarado
+  || proveedorConClave
+  || 'groq';
+const aiApiKey = aiKeys[aiProvider] || process.env.AI_API_KEY || '';
+const aiModel = (aiProvider === 'kimi' && process.env.KIMI_MODEL)
+  || process.env.AI_MODEL
+  || (aiProvider === 'kimi' ? 'kimi-k3.1-pro' : '');
 
 module.exports = {
   port: process.env.PORT || 3000,
@@ -37,8 +50,11 @@ module.exports = {
   jwtSecret: process.env.JWT_SECRET,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
   aiProvider,
-  aiApiKey: process.env.KIMI_API_KEY || process.env.AI_API_KEY,
+  aiApiKey,
+  aiKeys,
   aiModel,
+  aiVisionModel: process.env.AI_VISION_MODEL || '',
+  aiImageModel: process.env.AI_IMAGE_MODEL || '',
   bccrEmail: process.env.BCCR_EMAIL,
   bccrToken: process.env.BCCR_TOKEN,
   haciendaClientId: process.env.HACIENDA_CLIENT_ID,

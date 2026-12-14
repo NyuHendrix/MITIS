@@ -224,6 +224,27 @@ ingestion ni reglas de impuestos, nomina o presentacion. El asistente contable
 lee el balance de comprobacion contabilizado y lo muestra separado de las
 ventas operativas hasta que exista una conciliacion explicita.
 
+## Documentos de conocimiento
+
+La migracion
+[`20261214193000_add_documentos_conocimiento.sql`](../supabase/migrations/20261214193000_add_documentos_conocimiento.sql)
+crea `documentos_conocimiento`, el repositorio de texto interno que alimenta al
+agente `chat_documentos`.
+
+| Tabla | Columnas principales |
+|---|---|
+| `documentos_conocimiento` | `organizacion_id`, `titulo` (max. 200), `contenido` (max. 50000), `activo`, `creado_por`, `creado_en`, `actualizado_en`. |
+
+La tabla exige `UNIQUE (id, organizacion_id)` para las referencias compuestas y
+enlaza `(creado_por, organizacion_id)` con `usuarios`, por lo que un documento
+no puede apuntar a un usuario de otra organizacion. El indice parcial
+`documentos_conocimiento_org_activo_idx` cubre la lectura de documentos activos
+por organizacion ordenados por `actualizado_en`, y el trigger
+`documentos_conocimiento_actualizado` usa `mitis_private.set_actualizado_en()`.
+RLS esta habilitado: admin, analista y auditor pueden leer; admin puede crear,
+actualizar y desactivar. El contenido no se expone a proveedores externos de IA;
+la recuperacion y las citas se generan en el backend con embeddings locales.
+
 ## Diccionario de datos
 
 | Tabla | Campo | Tipo / clave | Proposito |
@@ -232,10 +253,12 @@ ventas operativas hasta que exista una conciliacion explicita.
 |  | `nombre` | `text NOT NULL` | Nombre visible de la organizacion. |
 |  | `identificacion_legal` | `text UNIQUE NULL` | Identificacion legal heredada, se conserva durante la migracion. |
 |  | `auth0_org_id` | `varchar(80) UNIQUE NULL` | Identificador externo opcional conservado para compatibilidad. |
+|  | `estado_suscripcion` | `text NOT NULL` | `trial`, `active` o `expired`; las organizaciones existentes se conservan activas. |
+|  | `prueba_hasta` | `timestamptz NULL` | Fin del periodo de prueba de siete dias para nuevas cuentas PYME. |
 |  | `creado_en`, `actualizado_en` | `timestamptz NOT NULL` | Alta y ultima modificacion. |
 | `roles` | `id_rol` | `smallint PK IDENTITY` | Clave del catalogo. |
-|  | `codigo` | `text UNIQUE NOT NULL` | Valor usado por RBAC: admin/analista/vendedor/auditor. |
-|  | `nombre` | `text UNIQUE NOT NULL` | Etiqueta: Administrador/Colaborador/Cliente/Auditor. |
+|  | `codigo` | `text UNIQUE NOT NULL` | RBAC: `admin_maestro`, `admin`, `pyme`, `analista`, `vendedor`, `auditor`. |
+|  | `nombre` | `text UNIQUE NOT NULL` | Etiqueta visible; `analista` y `vendedor` son alias heredados de colaborador y PYME. |
 |  | `descripcion` | `text NOT NULL` | Proposito del rol. |
 | `usuarios` | `id` | `uuid PK` | Identificador interno. |
 |  | `organizacion_id` | `uuid FK NOT NULL` | Tenant propietario; parte de las FK compuestas. |
@@ -366,6 +389,44 @@ ya existen.
   proceso de limpieza programado.
 - Los datos de prueba son sinteticos y no crean usuarios ni contrasenas de demo.
 
+## Roles, bootstrap y periodo de prueba
+
+- `admin_maestro` es global y puede asignar cualquier rol. `admin` administra
+  usuarios colaboradores dentro de su organizacion; `pyme` es el titular del
+  negocio; `colaborador` (alias backend heredado `analista`) y `auditor` son
+  roles de la organizacion. El auditor tiene acceso de lectura, no opera agentes
+  ni puede modificar datos de negocio.
+- El registro publico crea exclusivamente cuentas `pyme`. Las organizaciones
+  nuevas reciben siete dias de prueba desde su registro; al vencer, se bloquean
+  las operaciones de negocio por API y RLS, pero permanecen disponibles la
+  autenticacion, la gestion de cuenta y las rutas de pago. No hay cobro
+  automatico ni suscripciones recurrentes Stripe/PayPal implementadas aun.
+  Las organizaciones preexistentes se mantienen activas al aplicar la migracion.
+- El primer `admin_maestro` se habilita manualmente por un operador confiable,
+  despues de registrar la cuenta. Sustituye el UUID de ejemplo por el UUID
+  interno de `public.usuarios.id`; no uses correos ni guardes ese UUID en el
+  codigo de la aplicacion:
+
+  ```sql
+  UPDATE public.usuarios
+  SET id_rol = (SELECT id_rol FROM public.roles WHERE codigo = 'admin_maestro')
+  WHERE id = '<UUID_INTERNO_DE_USUARIO>'::uuid;
+
+  UPDATE public.profiles
+  SET role = 'admin_maestro'
+  WHERE id = (
+      SELECT auth_user_id
+      FROM public.usuarios
+      WHERE id = '<UUID_INTERNO_DE_USUARIO>'::uuid
+        AND auth_user_id IS NOT NULL
+  );
+  ```
+
+  Conserva su `organizacion_id`: el esquema backend requiere un tenant para
+  cada usuario. Para el acceso directo a Supabase, el usuario debe estar
+  vinculado a `auth.users`; las operaciones backend usan `public.usuarios` y
+  aplican el rol global sin depender de un UUID fijo.
+
 ## Aplicacion local
 
 Con Docker Desktop instalado y ejecutandose:
@@ -391,10 +452,23 @@ revisa siempre el destino:
 
 ```powershell
 Push-Location Backend
-npx supabase@latest db push --dry-run --remote=<project-ref>
-npx supabase@latest db push --remote=<project-ref>
+npx supabase@latest link --project-ref <actual-project-ref>
+npx supabase@latest db push --dry-run --remote
+npx supabase@latest db push --remote
 Pop-Location
 ```
 
+Sustituye `<actual-project-ref>` por la referencia real de 20 letras minúsculas
+que aparece en la URL del proyecto en Supabase Dashboard; no escribas los signos
+`<` y `>`. `link` solo configura el proyecto asociado a esta carpeta local.
+
 En CLI v3, `--remote` es necesario para un destino alojado. La confirmacion
 remota aplica solo las migraciones; no ejecuta `supabase/seed.sql`.
+
+El registro web con correo y contrasena depende de
+`20261211103000_add_role_profiles_rbac.sql`, que crea la empresa, el perfil y el
+usuario MITIS desde los metadatos de Supabase Auth. La migracion
+`20261214161506_fix_auth_user_conflict_target.sql` corrige el objetivo `ON CONFLICT`
+del trigger para que coincida con el indice unico parcial de
+`usuarios.auth_user_id`. Si Auth muestra `Database error saving new user`, revisa
+si ambas migraciones estan aplicadas y consulta los logs de Auth y PostgreSQL.

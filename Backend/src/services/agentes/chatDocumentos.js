@@ -1,19 +1,15 @@
 const Joi = require('joi');
 const { validar, exigirAccion } = require('./compartido');
+const ragDocumentos = require('../ia/ragDocumentos');
 
 const esquema = Joi.object({
   pregunta: Joi.string().trim().min(3).max(1000).required(),
 });
 
-async function ejecutar({ accion, parametros }) {
+async function ejecutar({ organizacionId, accion, parametros }) {
   exigirAccion(accion, 'consultar');
-  validar(esquema, parametros);
-  return {
-    estado: 'sin_documentos_indexados',
-    respuesta: 'No hay documentos internos indexados para responder con citas verificables.',
-    fuentes: [],
-    aviso: 'El repositorio todavía no tiene almacenamiento, indexación ni búsqueda documental; no se consultan documentos externos.',
-  };
+  const { pregunta } = validar(esquema, parametros);
+  return ragDocumentos.consultar(organizacionId, pregunta);
 }
 
 module.exports = { ejecutar };

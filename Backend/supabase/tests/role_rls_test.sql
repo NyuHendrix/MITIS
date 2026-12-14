@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(9);
+SELECT plan(21);
 
 INSERT INTO public.companies (id, name, owner_id)
 VALUES
@@ -44,8 +44,68 @@ INSERT INTO auth.users (
         'authenticated', 'authenticated',
         'collaborator-b-role-test@example.test', 'not-a-real-password',
         '{"provider":"email","company_id":"40000000-0000-4000-8000-000000000012"}',
-        '{"full_name":"Colaborador B","role":"invalid"}'
+        '{"full_name":"Colaborador B","role":"auditor"}'
+    ),
+    (
+        '40000000-0000-4000-8000-000000000005',
+        'authenticated', 'authenticated',
+        'admin-company-a-role-test@example.test', 'not-a-real-password',
+        '{"provider":"email","role":"admin","company_id":"40000000-0000-4000-8000-000000000011"}',
+        '{"full_name":"Admin empresa A"}'
+    ),
+    (
+        '40000000-0000-4000-8000-000000000006',
+        'authenticated', 'authenticated',
+        'auditor-company-a-role-test@example.test', 'not-a-real-password',
+        '{"provider":"email","role":"auditor","company_id":"40000000-0000-4000-8000-000000000011"}',
+        '{"full_name":"Auditor empresa A"}'
+    ),
+    (
+        '40000000-0000-4000-8000-000000000007',
+        'authenticated', 'authenticated',
+        'master-admin-role-test@example.test', 'not-a-real-password',
+        '{"provider":"email","role":"admin_maestro"}',
+        '{"full_name":"Admin maestro"}'
     );
+
+INSERT INTO public.usuarios (organizacion_id, id_rol, auth_user_id, email, password_hash)
+VALUES (
+    '40000000-0000-4000-8000-000000000011',
+    (SELECT id_rol FROM public.roles WHERE codigo = 'admin_maestro'),
+    '40000000-0000-4000-8000-000000000007',
+    'master-admin-role-test@example.test',
+    'not-a-real-password'
+);
+
+SELECT is(
+    (SELECT role FROM public.profiles WHERE id = '40000000-0000-4000-8000-000000000002'),
+    'pyme',
+    'Email signup provisions a PYME profile from user metadata'
+);
+
+SELECT is(
+    (
+        SELECT count(*)
+        FROM public.companies
+        WHERE owner_id = '40000000-0000-4000-8000-000000000002'
+          AND name = 'Empresa A'
+    ),
+    1::bigint,
+    'Email signup creates the company owned by the new user'
+);
+
+SELECT is(
+    (
+        SELECT count(*)
+        FROM public.usuarios AS u
+        JOIN public.organizaciones AS o ON o.id = u.organizacion_id
+        JOIN public.roles AS r ON r.id_rol = u.id_rol
+        WHERE u.auth_user_id = '40000000-0000-4000-8000-000000000002'
+          AND r.codigo = 'pyme'
+    ),
+    1::bigint,
+    'Email signup provisions the legacy user and organization records'
+);
 
 SELECT is(
     (
@@ -56,6 +116,23 @@ SELECT is(
     ),
     'analista',
     'A collaborator profile keeps the legacy backend collaborator role'
+);
+
+SELECT is(
+    (SELECT role FROM public.profiles WHERE id = '40000000-0000-4000-8000-000000000006'),
+    'auditor',
+    'Trusted role metadata can provision an auditor profile'
+);
+
+SELECT is(
+    (
+        SELECT r.codigo
+        FROM public.usuarios AS u
+        JOIN public.roles AS r ON r.id_rol = u.id_rol
+        WHERE u.auth_user_id = '40000000-0000-4000-8000-000000000006'
+    ),
+    'auditor',
+    'The backend role catalog stores the assigned auditor role'
 );
 
 UPDATE public.profiles
@@ -100,7 +177,7 @@ SELECT is(
 SELECT is(
     (SELECT role FROM public.profiles WHERE id = '40000000-0000-4000-8000-000000000004'),
     'colaborador',
-    'An invalid requested role defaults to collaborator'
+    'A requested auditor role cannot be self-assigned'
 );
 
 SELECT throws_ok(
@@ -180,6 +257,91 @@ SELECT throws_ok(
     '42501',
     NULL,
     'A user without a profile cannot assign themselves to a company'
+);
+
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '40000000-0000-4000-8000-000000000005', true);
+
+SELECT is(
+    (SELECT count(*) FROM public.companies WHERE id = '40000000-0000-4000-8000-000000000011'),
+    1::bigint,
+    'An organization admin can read their own company'
+);
+
+SELECT is(
+    (SELECT count(*) FROM public.companies WHERE id = '40000000-0000-4000-8000-000000000012'),
+    0::bigint,
+    'An organization admin cannot read a different company'
+);
+
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '40000000-0000-4000-8000-000000000006', true);
+
+SELECT is(
+    (SELECT count(*) FROM public.organizaciones WHERE id = '40000000-0000-4000-8000-000000000011'),
+    1::bigint,
+    'An auditor can read their assigned organization'
+);
+
+SELECT is(
+    (
+        WITH attempted AS (
+            UPDATE public.companies
+            SET name = 'Auditor no puede editar'
+            WHERE id = '40000000-0000-4000-8000-000000000011'
+            RETURNING id
+        )
+        SELECT count(*) FROM attempted
+    ),
+    0::bigint,
+    'An auditor cannot modify organization data'
+);
+
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '40000000-0000-4000-8000-000000000007', true);
+
+SELECT is(
+    (
+        SELECT count(*) FROM public.companies
+        WHERE id IN (
+            '40000000-0000-4000-8000-000000000011',
+            '40000000-0000-4000-8000-000000000012'
+        )
+    ),
+    2::bigint,
+    'The admin maestro can read companies across organizations'
+);
+
+SELECT is(
+    (
+        WITH attempted AS (
+            UPDATE public.companies
+            SET name = 'Cambio global autorizado'
+            WHERE id = '40000000-0000-4000-8000-000000000012'
+            RETURNING id
+        )
+        SELECT count(*) FROM attempted
+    ),
+    1::bigint,
+    'The admin maestro can administer companies across organizations'
+);
+
+RESET ROLE;
+UPDATE public.organizaciones
+SET estado_suscripcion = 'expired'
+WHERE id = '40000000-0000-4000-8000-000000000011';
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '40000000-0000-4000-8000-000000000003', true);
+
+SELECT is(
+    (SELECT count(*) FROM public.organizaciones WHERE id = '40000000-0000-4000-8000-000000000011'),
+    0::bigint,
+    'An expired trial blocks tenant records through RLS'
 );
 
 RESET ROLE;

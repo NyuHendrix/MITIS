@@ -161,7 +161,7 @@ export default function LandingPage() {
             ))}
           </div>
           <div className="land-plans-preview__footer">
-            <p>Todos los planes incluyen 14 días de prueba, sin tarjeta ni compromiso.</p>
+            <p>Todos los planes incluyen 7 días de prueba, sin tarjeta ni compromiso.</p>
             <Link className="btn btn--primary" to="/planes">Comparar todos los planes <ArrowRight size={16} /></Link>
           </div>
         </section>

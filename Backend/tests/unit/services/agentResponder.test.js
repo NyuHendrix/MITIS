@@ -37,6 +37,8 @@ describe('Redacción de respuestas de agentes', () => {
     const payload = JSON.parse(chatCompletion.mock.calls[0][0][1].content);
     expect(payload.hechos).toEqual({ cantidad_consentimientos: 1, solo_lectura: true });
     expect(JSON.stringify(payload)).not.toContain('private-user-id');
+    expect(db.query.mock.calls[0][0]).toContain('FROM consentimientos');
+    expect(db.query.mock.calls[0][0]).toContain("tipo = 'ai_recommendations'");
     expect(db.query.mock.calls[0][1]).toEqual(['org-id', 'user-id']);
   });
 
@@ -61,5 +63,62 @@ describe('Redacción de respuestas de agentes', () => {
       usuarioId: 'user-id',
     })).resolves.toEqual({ proveedor: 'kimi', estado: 'consentimiento_requerido' });
     expect(chatCompletion).not.toHaveBeenCalled();
+  });
+
+  test('normaliza alias del proveedor configurado', async () => {
+    env.aiProvider = 'moonshot-ai';
+    db.query.mockResolvedValue({ rows: [{ id: 'consent-id' }] });
+
+    const result = await agentResponder.generar('cumplimiento', 'consultar_estado', {
+      solo_lectura: true,
+      consentimientos: [],
+    }, { organizacionId: 'org-id', usuarioId: 'user-id' });
+
+    expect(result.proveedor).toBe('kimi');
+  });
+
+  test('proyecta solo conteos de fuentes cuando el RAG respondió con documentos', async () => {
+    db.query.mockResolvedValue({ rows: [{ id: 'consent-id' }] });
+    const salida = {
+      estado: 'respondido_con_fuentes',
+      respuesta: 'Texto literal extenso del documento.',
+      fuentes: [
+        { documento_id: 'd1', titulo: 'Manual de vacaciones', fragmento: 'fragmento privado', puntaje: 0.5 },
+      ],
+      aviso: 'Verifique el documento original.',
+    };
+
+    await agentResponder.generar('chat_documentos', 'consultar', salida, {
+      organizacionId: 'org-id',
+      usuarioId: 'user-id',
+    });
+
+    const payload = JSON.parse(chatCompletion.mock.calls[0][0][1].content);
+    expect(payload.hechos).toEqual({
+      estado: 'respondido_con_fuentes',
+      cantidad_fuentes: 1,
+      titulos_fuentes: ['Manual de vacaciones'],
+      aviso: 'Verifique el documento original.',
+    });
+    expect(JSON.stringify(payload)).not.toContain('fragmento privado');
+  });
+
+  test('proyecta el mapeo CSV sin encabezados crudos del archivo', async () => {
+    db.query.mockResolvedValue({ rows: [{ id: 'consent-id' }] });
+
+    await agentResponder.generar('mapeo_csv', 'sugerir', {
+      mapeo: [{ columna: 'Fecha Venta', campo: 'fecha_venta', confianza: 1, sinonimo_mas_cercano: 'Fecha Venta' }],
+      faltantes: ['vendedor'],
+      sin_mapear: ['Comentario'],
+      aviso: 'Revise cada asignación.',
+    }, { organizacionId: 'org-id', usuarioId: 'user-id' });
+
+    const payload = JSON.parse(chatCompletion.mock.calls[0][0][1].content);
+    expect(payload.hechos).toEqual({
+      columnas: [{ columna: 'Fecha Venta', campo: 'fecha_venta', confianza: 1 }],
+      faltantes: ['vendedor'],
+      sin_mapear: ['Comentario'],
+      aviso: 'Revise cada asignación.',
+    });
   });
 });

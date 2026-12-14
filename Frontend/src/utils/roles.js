@@ -4,10 +4,16 @@
  * @requirements RF-04
  */
 export const ROLES = Object.freeze({
-  ADMIN: 'admin', PYME: 'pyme', COLLABORATOR: 'collaborator', CLIENT: 'client', AUDITOR: 'auditor'
+  ADMIN_MASTER: 'admin_maestro',
+  ADMIN: 'admin',
+  PYME: 'pyme',
+  COLLABORATOR: 'collaborator',
+  CLIENT: 'client',
+  AUDITOR: 'auditor'
 });
 
 export const ROLE_HOME = Object.freeze({
+  [ROLES.ADMIN_MASTER]: '/panel/admin',
   [ROLES.ADMIN]: '/panel/admin',
   [ROLES.CLIENT]: '/panel/cliente',
   [ROLES.PYME]: '/panel/cliente',
@@ -16,6 +22,7 @@ export const ROLE_HOME = Object.freeze({
 });
 
 export const ROLE_LABELS = Object.freeze({
+  [ROLES.ADMIN_MASTER]: 'Administrador maestro',
   [ROLES.ADMIN]: 'Administrador',
   [ROLES.COLLABORATOR]: 'Colaborador',
   [ROLES.PYME]: 'PYME',

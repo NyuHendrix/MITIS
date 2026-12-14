@@ -11,23 +11,26 @@ const account = [
   { to: '/cuenta/baja', label: 'Baja de cuenta', icon: 'close' }
 ];
 
+const adminNavigation = [
+  { to: '/panel/admin', label: 'Panel', icon: 'home' },
+  { to: '/ventas/cargar', label: 'Cargar CSV', icon: 'upload' },
+  { to: '/ventas/historial', label: 'Historial CSV', icon: 'history' },
+  { to: '/catalogo', label: 'Catálogo', icon: 'box' },
+  { to: '/erp', label: 'ERP adaptable', icon: 'flow' },
+  { to: '/breidy', label: 'Breidy', icon: 'chat' },
+  { to: '/agentes', label: 'Agentes', icon: 'spark' },
+  { to: '/integraciones', label: 'Divisas', icon: 'link' },
+  { to: '/reportes', label: 'Reportes', icon: 'doc' },
+  { to: '/admin/usuarios', label: 'Usuarios y roles', icon: 'users' },
+  { to: '/admin/agentes', label: 'Agentes y accesos', icon: 'shield' },
+  { to: '/admin/solicitudes', label: 'Solicitudes', icon: 'doc' },
+  { to: '/admin/automatizaciones', label: 'Automatizaciones', icon: 'flow' },
+  ...account
+];
+
 export const NAV_BY_ROLE = Object.freeze({
-  [ROLES.ADMIN]: [
-    { to: '/panel/admin', label: 'Panel', icon: 'home' },
-    { to: '/ventas/cargar', label: 'Cargar CSV', icon: 'upload' },
-    { to: '/ventas/historial', label: 'Historial CSV', icon: 'history' },
-    { to: '/catalogo', label: 'Catálogo', icon: 'box' },
-    { to: '/erp', label: 'ERP adaptable', icon: 'flow' },
-    { to: '/breidy', label: 'Breidy', icon: 'chat' },
-    { to: '/agentes', label: 'Agentes', icon: 'spark' },
-    { to: '/integraciones', label: 'Divisas', icon: 'link' },
-    { to: '/reportes', label: 'Reportes', icon: 'doc' },
-    { to: '/admin/usuarios', label: 'Usuarios', icon: 'users' },
-    { to: '/admin/agentes', label: 'Agentes y accesos', icon: 'shield' },
-    { to: '/admin/solicitudes', label: 'Solicitudes', icon: 'doc' },
-    { to: '/admin/automatizaciones', label: 'Automatizaciones', icon: 'flow' },
-    ...account
-  ],
+  [ROLES.ADMIN_MASTER]: adminNavigation,
+  [ROLES.ADMIN]: adminNavigation,
   [ROLES.COLLABORATOR]: [
     { to: '/panel/colaborador', label: 'Panel', icon: 'home' },
     { to: '/ventas/cargar', label: 'Cargar CSV', icon: 'upload' },

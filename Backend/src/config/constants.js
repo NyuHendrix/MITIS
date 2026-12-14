@@ -1,8 +1,11 @@
 module.exports = {
   ROLES: {
+    ADMIN_MASTER: 'admin_maestro',
     ADMIN: 'admin',
+    PYME: 'pyme',
     ANALISTA: 'analista',
     VENDEDOR: 'vendedor',
+    COLABORADOR: 'colaborador',
     AUDITOR: 'auditor',
   },
   TONO_SERENO: {

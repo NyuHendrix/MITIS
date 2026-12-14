@@ -1,3 +1,7 @@
+jest.mock('../../../src/config/db', () => ({
+  query: jest.fn(async () => ({ rows: [{ estado_suscripcion: 'active', prueba_hasta: null }] })),
+}));
+
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
 

@@ -4,6 +4,8 @@ import { normalizeRole, ROLE_HOME, ROLES } from '../../utils/roles.js';
 describe('normalizeRole', () => {
   test.each([
     ['admin', ROLES.ADMIN, '/panel/admin'],
+    ['admin_maestro', ROLES.ADMIN_MASTER, '/panel/admin'],
+    ['pyme', ROLES.PYME, '/panel/cliente'],
     ['analista', ROLES.COLLABORATOR, '/panel/colaborador'],
     ['vendedor', ROLES.CLIENT, '/panel/cliente'],
     ['auditor', ROLES.AUDITOR, '/panel/auditor']

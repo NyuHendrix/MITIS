@@ -13,6 +13,7 @@ const ejecutarSchema = Joi.object({
 }).unknown(false);
 
 router.get('/', verifyJWT, controller.listar);
+router.get('/modelos', verifyJWT, controller.modelos);
 router.post('/ejecutar', verifyJWT, validate(ejecutarSchema), controller.ejecutarAgente);
 
 module.exports = router;

@@ -1,1 +1,7 @@
-/** @module src/api/users.api @responsibility Contrato de usuarios. @requirements RF-04 */ import httpClient from './httpClient.js'; export const usersApi={list:(params)=>httpClient.get('/users',{params}).then((value)=>value.data||value),create:(payload)=>httpClient.post('/users',payload).then((value)=>value.data||value),update:(id,payload)=>httpClient.patch(`/users/${id}`,payload).then((value)=>value.data||value),remove:(id)=>httpClient.delete(`/users/${id}`).then((value)=>value.data||value)};
+/** @module src/api/users.api @responsibility Contrato de administración de roles. @requirements RF-04 */
+import httpClient from './httpClient.js';
+
+export const usersApi = {
+  list: () => httpClient.get('/admin/users').then((value) => value.data || value),
+  updateRole: (id, role) => httpClient.patch(`/admin/users/${id}/role`, { role }).then((value) => value.data || value)
+};

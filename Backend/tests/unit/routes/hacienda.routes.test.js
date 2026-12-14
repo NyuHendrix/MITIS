@@ -1,6 +1,10 @@
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-hacienda-jwt-secret';
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgresql://test:test@127.0.0.1:5432/test';
 
+jest.mock('../../../src/config/db', () => ({
+  query: jest.fn(async () => ({ rows: [{ estado_suscripcion: 'active', prueba_hasta: null }] })),
+}));
+
 const express = require('express');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');

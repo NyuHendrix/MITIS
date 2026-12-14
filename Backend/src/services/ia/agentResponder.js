@@ -1,6 +1,7 @@
 const env = require('../../config/env');
-const db = require('../../config/db');
+const { normalizarProveedor } = require('../../config/proveedoresIa');
 const { chatCompletion } = require('./provider');
+const { tieneConsentimientoIa } = require('./consentimiento');
 
 function resumirHechos(codigo, salida) {
   switch (codigo) {
@@ -63,10 +64,25 @@ function resumirHechos(codigo, salida) {
         persistida: salida.persistida,
         aviso: salida.aviso,
       };
-    case 'chat_documentos':
+    case 'chat_documentos': {
+      const conFragmentos = salida.estado === 'respondido_con_fuentes';
       return {
         estado: salida.estado,
-        respuesta: salida.respuesta,
+        respuesta: conFragmentos ? undefined : salida.respuesta,
+        cantidad_fuentes: (salida.fuentes || []).length,
+        titulos_fuentes: (salida.fuentes || []).slice(0, 5).map((fuente) => fuente.titulo),
+        aviso: salida.aviso,
+      };
+    }
+    case 'mapeo_csv':
+      return {
+        columnas: (salida.mapeo || []).map((fila) => ({
+          columna: fila.columna,
+          campo: fila.campo,
+          confianza: fila.confianza,
+        })),
+        faltantes: salida.faltantes,
+        sin_mapear: salida.sin_mapear,
         aviso: salida.aviso,
       };
     case 'cumplimiento':
@@ -76,15 +92,20 @@ function resumirHechos(codigo, salida) {
       };
     case 'generador_multimedia':
       return {
+        estado: salida.estado,
         periodo: salida.periodo,
         titulo: salida.titulo,
         indicadores: salida.indicadores,
         series: (salida.series || []).slice(0, 20),
+        pronostico: salida.pronostico,
         formato: salida.formato,
+        aviso: salida.aviso,
       };
     case 'asistente_soporte':
       return {
         respuesta: salida.respuesta,
+        tema: salida.tema,
+        confianza: salida.confianza,
         escalar_a_humano: salida.escalar_a_humano,
         motivo: salida.motivo,
       };
@@ -94,22 +115,14 @@ function resumirHechos(codigo, salida) {
 }
 
 async function generar(codigo, accion, salida, { organizacionId, usuarioId }) {
-  if (env.aiProvider !== 'kimi' || !env.aiApiKey) {
-    return { proveedor: 'kimi', estado: 'no_configurada' };
+  const proveedor = normalizarProveedor(env.aiProvider) || env.aiProvider || 'kimi';
+  if (!env.aiApiKey) {
+    return { proveedor, estado: 'no_configurada' };
   }
 
-  const consent = await db.query(
-    `SELECT id FROM consentimientos
-     WHERE organizacion_id = $1 AND usuario_id = $2
-       AND tipo = 'ai_recommendations'
-       AND finalidad = 'Recomendaciones de Breidy IA'
-       AND otorgado = true AND fecha_revocacion IS NULL
-     ORDER BY fecha_otorgamiento DESC
-     LIMIT 1`,
-    [organizacionId, usuarioId]
-  );
-  if (!consent.rows[0]) {
-    return { proveedor: 'kimi', estado: 'consentimiento_requerido' };
+  const consentido = await tieneConsentimientoIa(organizacionId, usuarioId);
+  if (!consentido) {
+    return { proveedor, estado: 'consentimiento_requerido' };
   }
 
   const hechos = resumirHechos(codigo, salida);
@@ -130,7 +143,7 @@ async function generar(codigo, accion, salida, { organizacionId, usuarioId }) {
     },
   ], { maxTokens: 400, temperature: 0.2 });
 
-  return { proveedor: 'kimi', estado: 'correcto', respuesta };
+  return { proveedor, estado: 'correcto', respuesta };
 }
 
 module.exports = { generar };

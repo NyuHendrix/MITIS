@@ -43,7 +43,11 @@ describe('Google Workspace OAuth routes', () => {
     env.tokenEncryptionKey = 'c'.repeat(64);
     env.frontendUrl = 'http://localhost:5173';
     db.query.mockReset();
-    db.query.mockResolvedValue({ rows: [] });
+    db.query.mockImplementation(async (sql) => (
+      sql.includes('SELECT estado_suscripcion')
+        ? { rows: [{ estado_suscripcion: 'active' }] }
+        : { rows: [] }
+    ));
     mockOAuth2Client.generateAuthUrl.mockReset();
     mockOAuth2Client.getToken.mockReset();
     mockOAuth2Client.generateAuthUrl.mockImplementation(({ state }) => (

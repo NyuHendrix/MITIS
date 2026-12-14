@@ -27,6 +27,11 @@ const token = jwt.sign({
 describe('Google Workspace automation routes', () => {
   beforeEach(() => {
     db.query.mockReset();
+    db.query.mockImplementation(async (sql) => (
+      sql.includes('SELECT estado_suscripcion')
+        ? { rows: [{ estado_suscripcion: 'active' }] }
+        : { rows: [] }
+    ));
   });
 
   test('requires an authenticated MITIS session', async () => {
@@ -45,12 +50,11 @@ describe('Google Workspace automation routes', () => {
       .send({ spreadsheetId: 'bad id', range: 'A:B', values: [['x']] });
 
     expect(response.status).toBe(400);
-    expect(db.query).not.toHaveBeenCalled();
+    expect(db.query).toHaveBeenCalledTimes(1);
+    expect(db.query.mock.calls[0][0]).toContain('SELECT estado_suscripcion');
   });
 
   test('returns a clear conflict when an authenticated user has not linked Google', async () => {
-    db.query.mockResolvedValue({ rows: [] });
-
     const response = await request(app)
       .post('/api/v1/google/automation/gmail/send')
       .set('Authorization', `Bearer ${token}`)
@@ -58,7 +62,7 @@ describe('Google Workspace automation routes', () => {
 
     expect(response.status).toBe(409);
     expect(response.body.code).toBe('GOOGLE_ACCOUNT_NOT_CONNECTED');
-    expect(db.query.mock.calls[0][1]).toEqual(['c0d8c477-8168-4ed1-87e7-e1a5d6eeb011']);
+    expect(db.query.mock.calls[1][1]).toEqual(['c0d8c477-8168-4ed1-87e7-e1a5d6eeb011']);
   });
 
   test('rejects newline injection in email subject headers', async () => {
@@ -68,6 +72,7 @@ describe('Google Workspace automation routes', () => {
       .send({ to: 'pagos@example.com', subject: 'Aviso\r\nBcc: other@example.com', text: 'Aviso' });
 
     expect(response.status).toBe(400);
-    expect(db.query).not.toHaveBeenCalled();
+    expect(db.query).toHaveBeenCalledTimes(1);
+    expect(db.query.mock.calls[0][0]).toContain('SELECT estado_suscripcion');
   });
 });
