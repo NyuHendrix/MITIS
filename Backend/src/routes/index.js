@@ -11,6 +11,7 @@ const agentesRoutes = require('./agentes.routes');
 const erpRoutes = require('./erp.routes');
 const haciendaRoutes = require('./hacienda.routes');
 const adminRoutes = require('./admin.routes');
+const metricsRoutes = require('./metrics.routes');
 
 router.use('/auth', authRoutes);
 router.use('/ventas', ventasRoutes);
@@ -23,5 +24,6 @@ router.use('/agentes', agentesRoutes);
 router.use('/erp', erpRoutes);
 router.use('/hacienda', haciendaRoutes);
 router.use('/admin', adminRoutes);
+router.use('/metrics', metricsRoutes);
 
 module.exports = router;
