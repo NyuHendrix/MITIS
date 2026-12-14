@@ -1,6 +1,9 @@
 jest.mock('../../../src/config/db', () => ({
   query: jest.fn(),
 }));
+jest.mock('../../../src/services/ia/agentResponder', () => ({
+  generar: jest.fn().mockResolvedValue({ proveedor: 'kimi', estado: 'no_configurada' }),
+}));
 
 const express = require('express');
 const request = require('supertest');
@@ -58,6 +61,42 @@ describe('Agentes API', () => {
       'correcto',
       expect.any(Number),
     ]);
+  });
+
+  test('lista solo los agentes activos y traduce códigos heredados de la base al contrato API', async () => {
+    db.query.mockResolvedValue({
+      rows: [{ codigo: 'analista_margen' }, { codigo: 'narrador_reportes' }],
+    });
+
+    const response = await request(app)
+      .get('/api/v1/agentes')
+      .set('Authorization', `Bearer ${token('admin')}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.map((agent) => agent.codigo)).toEqual([
+      'analista_margenes',
+      'analista_reportes',
+    ]);
+  });
+
+  test('usa el código registrado en la base para ejecutar el agente de márgenes', async () => {
+    db.query.mockImplementation(async (sql) => (
+      sql.includes('SELECT id_agente')
+        ? { rows: [{ id_agente: 9 }] }
+        : { rows: [] }
+    ));
+
+    const response = await request(app)
+      .post('/api/v1/agentes/ejecutar')
+      .set('Authorization', `Bearer ${token('admin')}`)
+      .send({
+        agente: 'analista_margenes',
+        accion: 'analizar',
+        parametros: { desde: '2026-01-01', hasta: '2026-01-31' },
+      });
+
+    expect(response.status).toBe(200);
+    expect(db.query.mock.calls[0][1]).toEqual(['analista_margen']);
   });
 
   test('rechaza roles no autorizados y registra el intento', async () => {

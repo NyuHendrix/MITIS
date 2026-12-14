@@ -13,6 +13,12 @@ if (!/^postgres(?:ql)?:\/\//i.test(process.env.DATABASE_URL)) {
   throw new Error('DATABASE_URL debe ser una cadena de conexión PostgreSQL (postgresql://...), no la URL HTTP de Supabase.');
 }
 
+const aiProvider = process.env.KIMI_API_KEY ? 'kimi' : (process.env.AI_PROVIDER || 'groq');
+const aiModel = process.env.KIMI_MODEL
+  || (aiProvider === 'kimi'
+    ? (process.env.KIMI_API_KEY ? 'kimi-k3.1-pro' : (process.env.AI_MODEL || 'kimi-k3.1-pro'))
+    : (process.env.AI_MODEL || 'openai/gpt-oss-120b'));
+
 module.exports = {
   port: process.env.PORT || 3000,
   nodeEnv: process.env.NODE_ENV || 'development',
@@ -30,9 +36,9 @@ module.exports = {
   paypalEnv: process.env.PAYPAL_ENV || 'sandbox',
   jwtSecret: process.env.JWT_SECRET,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
-  aiProvider: process.env.AI_PROVIDER || 'groq',
-  aiApiKey: process.env.AI_API_KEY,
-  aiModel: process.env.AI_MODEL || 'openai/gpt-oss-120b',
+  aiProvider,
+  aiApiKey: process.env.KIMI_API_KEY || process.env.AI_API_KEY,
+  aiModel,
   bccrEmail: process.env.BCCR_EMAIL,
   bccrToken: process.env.BCCR_TOKEN,
   haciendaClientId: process.env.HACIENDA_CLIENT_ID,

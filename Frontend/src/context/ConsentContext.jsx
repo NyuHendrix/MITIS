@@ -13,7 +13,7 @@ export function ConsentProvider({ children }) {
   const { isAuthenticated } = useAuth();
   const [termsVersion, setTermsVersion] = useState(null);
   const [acceptances, setAcceptances] = useState([]);
-  const [consents, setConsents] = useState({});
+  const [consents, setConsents] = useState({ ai_recommendations: false, monthly_report: false });
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -37,9 +37,9 @@ export function ConsentProvider({ children }) {
   }
 
   async function toggleConsent(purpose, enabled) {
-    const next = { ...consents, [purpose]: { enabled, date: new Date().toISOString(), version: termsVersion } };
-    setConsents(next);
-    await governanceApi.consents.put(next);
+    const next = { ...consents, [purpose]: enabled };
+    const saved = await governanceApi.consents.put(next);
+    setConsents(saved?.data || saved || next);
   }
 
   const value = {

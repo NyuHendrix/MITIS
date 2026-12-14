@@ -1,5 +1,6 @@
 const db = require('../config/db');
 const agentes = require('../services/agentes/registro');
+const agenteResponder = require('../services/ia/agentResponder');
 
 function crearError(mensaje, status) {
   const error = new Error(mensaje);
@@ -40,10 +41,11 @@ async function ejecutar({ codigo, accion, parametros, usuario, profundidad = 0 }
   }
   const definicion = agentes[codigo];
   if (!definicion) throw crearError('Agente no encontrado.', 404);
+  const codigoDb = definicion.codigoDb || codigo;
 
   const { rows } = await db.query(
     'SELECT id_agente FROM agentes WHERE codigo = $1 AND activo = true',
-    [codigo]
+    [codigoDb]
   );
   if (!rows[0]) throw crearError('Agente no disponible.', 404);
 
@@ -82,6 +84,40 @@ async function ejecutar({ codigo, accion, parametros, usuario, profundidad = 0 }
     throw error;
   }
 
+  let resultado = salida;
+  if (salida.delegacion) {
+    const respuesta = await ejecutar({
+      ...salida.delegacion,
+      usuario,
+      profundidad: profundidad + 1,
+    });
+    resultado = {
+      agente: codigo,
+      intencion: salida.intencion,
+      delegacion: salida.delegacion.agente,
+      respuesta,
+    };
+  }
+
+  let ia;
+  try {
+    ia = await agenteResponder.generar(codigo, accion, resultado, {
+      organizacionId: usuario.organizacion_id,
+      usuarioId: usuario.id,
+    });
+  } catch (error) {
+    await registrarEjecucion({
+      organizacionId: usuario.organizacion_id,
+      usuarioId: usuario.id,
+      agenteId: rows[0].id_agente,
+      agenteCodigo: codigo,
+      accion,
+      resultado: 'error',
+      duracionMs: Date.now() - inicio,
+    });
+    throw error;
+  }
+
   await registrarEjecucion({
     organizacionId: usuario.organizacion_id,
     usuarioId: usuario.id,
@@ -92,29 +128,26 @@ async function ejecutar({ codigo, accion, parametros, usuario, profundidad = 0 }
     duracionMs: Date.now() - inicio,
   });
 
-  if (!salida.delegacion) return salida;
-
-  const respuesta = await ejecutar({
-    ...salida.delegacion,
-    usuario,
-    profundidad: profundidad + 1,
-  });
-  return {
-    agente: codigo,
-    intencion: salida.intencion,
-    delegacion: salida.delegacion.agente,
-    respuesta,
-  };
+  return { ...resultado, ia };
 }
 
 async function listar(req, res, next) {
   try {
-    const disponibles = Object.entries(agentes).map(([codigo, definicion]) => ({
-      codigo,
-      nombre: definicion.nombre,
-      proposito: definicion.proposito,
-      roles_permitidos: definicion.roles,
-    }));
+    const entradas = Object.entries(agentes);
+    const codigosDb = entradas.map(([codigo, definicion]) => definicion.codigoDb || codigo);
+    const { rows } = await db.query(
+      'SELECT codigo FROM agentes WHERE activo = true AND codigo = ANY($1::text[])',
+      [[...new Set(codigosDb)]]
+    );
+    const activos = new Set(rows.map((row) => row.codigo));
+    const disponibles = entradas
+      .filter(([codigo, definicion]) => activos.has(definicion.codigoDb || codigo))
+      .map(([codigo, definicion]) => ({
+        codigo,
+        nombre: definicion.nombre,
+        proposito: definicion.proposito,
+        roles_permitidos: definicion.roles,
+      }));
     return res.json(disponibles);
   } catch (error) {
     return next(error);

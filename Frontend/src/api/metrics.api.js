@@ -18,15 +18,15 @@ function withDemoMarker(value) {
 
 export const metricsApi = {
   async summary() {
-    try { return (await httpClient.get('/metrics/summary')).data; }
+    try { const result = await httpClient.get('/metrics/summary'); return result.data || result; }
     catch (error) { if (canUseDemo(error)) return withDemoMarker(demoMetrics.summary); throw error; }
   },
   async trend() {
-    try { return (await httpClient.get('/metrics/trend')).data; }
+    try { const result = await httpClient.get('/metrics/trend'); return result.data || result; }
     catch (error) { if (canUseDemo(error)) return withDemoMarker(demoMetrics.trend); throw error; }
   },
   async channelShare() {
-    try { return (await httpClient.get('/metrics/channel-share')).data; }
+    try { const result = await httpClient.get('/metrics/channel-share'); return result.data || result; }
     catch (error) { if (canUseDemo(error)) return withDemoMarker(demoMetrics.channelShare); throw error; }
   }
 };

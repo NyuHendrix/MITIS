@@ -1,46 +1,91 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Bot, FileSearch, FileText, MessageSquareText, ShieldCheck, Sparkles, Table2, TrendingUp } from 'lucide-react';
+import { ArrowRight, Bot, FileSearch, FileText, MessageSquareText, ShieldCheck, Sparkles, TrendingUp, Calculator, Image } from 'lucide-react';
+import { agentsApi } from '../../api/agents.api.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 
-const agents = [
-  ['Breidy', 'Orquestador', 'Coordina consultas y conecta evidencia.', 'breidy', Bot],
-  ['Lector de facturas', 'Facturas', 'Valida XML y documentos electrónicos.', 'lector-facturas', FileSearch],
-  ['Analista de márgenes', 'Análisis', 'Compara costos, ventas y márgenes.', 'analista-margen', TrendingUp],
-  ['Generador de reportes', 'Reportes', 'Redacta informes para clientes y equipo.', 'narrador-reportes', FileText],
-  ['Chat con documentos', 'Documentos', 'Consulta contratos y PDFs citados.', 'chat-documentos', MessageSquareText],
-  ['Dispositor de CSV', 'Datos', 'Asocia columnas y valida cargas.', 'mapa-csv', Table2],
-  ['Cumplimiento', 'Fiscal', 'Revisa requisitos costarricenses.', 'cumplimiento', ShieldCheck],
-  ['Asistente de soporte', 'Asistencia', 'Resuelve dudas operativas en calma.', 'asistente-soporte', Sparkles]
-];
+const DETAILS = {
+  breidy: { category: 'Asistencia', path: '/breidy', icon: Bot },
+  lector_facturas: { category: 'Facturas', path: '/agentes/lector-facturas', icon: FileSearch },
+  analista_margenes: { category: 'Análisis', path: '/agentes/analista-margen', icon: TrendingUp },
+  analista_reportes: { category: 'Reportes', path: '/agentes/narrador-reportes', icon: FileText },
+  chat_documentos: { category: 'Documentos', path: '/agentes/chat-documentos', icon: MessageSquareText },
+  generador_multimedia: { category: 'Reportes', path: '/agentes/pulso-sereno', icon: Image },
+  asistente_soporte: { category: 'Asistencia', path: '/agentes/asistente-soporte', icon: Sparkles },
+  cumplimiento: { category: 'Fiscal', path: '/agentes/cumplimiento', icon: ShieldCheck },
+  asistente_contable: { category: 'Análisis', path: '/agentes/asistente-contable', icon: Calculator }
+};
+const ROLE_LABELS = {
+  admin: 'Administrador',
+  analista: 'Colaborador',
+  collaborator: 'Colaborador',
+  vendedor: 'Cliente',
+  client: 'Cliente',
+  auditor: 'Auditor'
+};
+const ROLE_ALIASES = {
+  admin: ['admin'],
+  collaborator: ['analista', 'collaborator'],
+  client: ['vendedor', 'client', 'pyme'],
+  auditor: ['auditor']
+};
+const CATEGORIES = ['Todos', 'Análisis', 'Facturas', 'Documentos', 'Fiscal', 'Reportes', 'Asistencia'];
 
 export default function AgentsHubPage() {
   const navigate = useNavigate();
-  const [category,setCategory] = useState('Todos');
-  const [role,setRole] = useState('Todos');
-  const visible = useMemo(() => agents.filter(([,, , ,]) => true).filter((item) => category === 'Todos' || item[1] === category), [category]);
-  const categories = ['Todos','Análisis','Facturas','Documentos','Datos','Fiscal','Reportes','Asistencia'];
+  const { role: currentRole } = useAuth();
+  const [agents, setAgents] = useState([]);
+  const [category, setCategory] = useState('Todos');
+  const [role, setRole] = useState('Todos');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    agentsApi.list()
+      .then((items) => { if (active) setAgents(items); })
+      .catch((requestError) => { if (active) setError(requestError.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const visible = useMemo(() => agents.filter((agent) => {
+    const details = DETAILS[agent.codigo];
+    if (!details) return false;
+    const matchesCategory = category === 'Todos' || details.category === category;
+    const matchesRole = role === 'Todos'
+      || (agent.roles_permitidos || []).some((allowed) => ROLE_ALIASES[role]?.includes(allowed));
+    const matchesCurrentUser = !currentRole
+      || (agent.roles_permitidos || []).some((allowed) => ROLE_ALIASES[currentRole]?.includes(allowed));
+    return matchesCategory && matchesRole && matchesCurrentUser;
+  }), [agents, category, role, currentRole]);
 
   return (
     <div className="agent-page">
       <div className="mitis-page-head">
-        <div><p>Centro de agentes · San José</p><h1>Agentes serenos</h1></div>
-        <div className="agent-filter-row">
-          <select value={role} onChange={(e)=>setRole(e.target.value)} aria-label="Filtrar por rol"><option>Todos</option><option>Administrador</option><option>Colaborador</option><option>Cliente</option><option>Auditor</option></select>
-        </div>
+        <div><p>Servicios conectados al backend</p><h1>Agentes MITIS</h1></div>
+        <div className="agent-filter-row"><select value={role} onChange={(event) => setRole(event.target.value)} aria-label="Filtrar por rol"><option value="Todos">Todos los roles</option><option value="admin">Administrador</option><option value="collaborator">Colaborador</option><option value="client">Cliente</option><option value="auditor">Auditor</option></select></div>
       </div>
-      <div className="agent-categories" aria-label="Categorías">
-        {categories.map((item)=><button type="button" className={category===item?'active':''} key={item} onClick={()=>setCategory(item)}>{item}</button>)}
-      </div>
+      <div className="agent-categories" aria-label="Categorías">{CATEGORIES.map((item) => <button type="button" className={category === item ? 'active' : ''} key={item} onClick={() => setCategory(item)}>{item}</button>)}</div>
+      {error && <p role="alert">{error}</p>}
+      {loading && <p>Cargando agentes disponibles…</p>}
+      {!loading && !error && !agents.length && <p>No hay agentes activos disponibles.</p>}
+      {agents.length > 0 && visible.length === 0 && <p>No hay agentes disponibles con esos filtros.</p>}
       <div className="agent-grid">
-        {visible.map(([name,categoryName,purpose,slug,Icon]) => (
-          <article className="agent-card" key={name}>
-            <div className="agent-card__icon"><Icon size={21}/></div>
-            <div className="agent-card__badges"><span className="mitis-status">Operativo</span><span>{categoryName}</span></div>
-            <h2>{name}</h2><p>{purpose}</p>
-            <div className="agent-card__role"><small>Roles</small><span>{slug==='asistente-soporte'?'Todos':slug==='cumplimiento'?'Administrador · Cliente · Auditor':'Administrador · Colaborador'}</span></div>
-            <button type="button" onClick={()=>navigate(slug==='breidy'?'/breidy':`/agentes/${slug}`)}>Abrir agente <ArrowRight size={16}/></button>
-          </article>
-        ))}
+        {visible.map((agent) => {
+          const details = DETAILS[agent.codigo];
+          const Icon = details.icon;
+          const roles = (agent.roles_permitidos || []).map((item) => ROLE_LABELS[item] || item).filter((label, index, list) => list.indexOf(label) === index);
+          return (
+            <article className="agent-card" key={agent.codigo}>
+              <div className="agent-card__icon"><Icon size={21}/></div>
+              <div className="agent-card__badges"><span className="mitis-status">Conectado</span><span>{details.category}</span></div>
+              <h2>{agent.nombre}</h2><p>{agent.proposito}</p>
+              <div className="agent-card__role"><small>Roles permitidos</small><span>{roles.join(' · ')}</span></div>
+              <button type="button" onClick={() => navigate(details.path)}>Abrir agente <ArrowRight size={16}/></button>
+            </article>
+          );
+        })}
       </div>
     </div>
   );

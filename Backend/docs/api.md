@@ -390,6 +390,38 @@ curl -X POST http://localhost:3000/api/v1/consultas \
 
 ## 5. Consentimientos (Ley 8968)
 
+### `GET /consentimientos/mios`
+
+Devuelve únicamente las preferencias del usuario autenticado.
+
+**Respuesta `200 OK`:**
+
+```json
+{
+  "ai_recommendations": false,
+  "monthly_report": false
+}
+```
+
+### `PUT /consentimientos/mios`
+
+Guarda o revoca los consentimientos de IA y de informe mensual del usuario
+autenticado. Los cambios se registran en la tabla de consentimientos; no se
+acepta un `usuario_id` enviado por el cliente.
+
+**Body:**
+
+```json
+{
+  "ai_recommendations": true,
+  "monthly_report": false
+}
+```
+
+`ai_recommendations: true` permite que Kimi reciba agregados mínimos de ventas
+para redactar respuestas. Si no está activo, los agentes no llaman al proveedor
+externo y devuelven sus resultados deterministas disponibles.
+
 ### `POST /consentimientos`
 
 Registra el otorgamiento o rechazo de consentimiento informado.
@@ -531,7 +563,22 @@ curl "http://localhost:3000/api/v1/hacienda/tipo-cambio/dolar" \
 
 La interfaz `/integraciones` conserva las consultas de Hacienda e incluye calculadora y conversor de más de 160 monedas. Las conversiones usan cotizaciones indicativas globales de ExchangeRate-API; no sustituyen los tipos oficiales del BCCR o Hacienda. El backend mantiene las tasas una hora y puede devolver la última cotización guardada por hasta 24 horas si el proveedor no responde.
 
-## 8. Resumen administrativo
+## 8. Métricas operativas
+
+Todas las métricas se filtran por la organización de la sesión autenticada.
+El resumen y los canales corresponden al mes actual hasta hoy; el panel evita
+mostrar márgenes cuando hay ventas sin costo registrado. La tendencia cubre los
+últimos seis meses.
+
+| Método y ruta | Respuesta |
+|---|---|
+| `GET /metrics/summary` | Ingresos, cantidad de ventas, ticket promedio, producto principal, margen bruto cuando es verificable y comparación con el mismo periodo del mes anterior. |
+| `GET /metrics/trend` | Serie mensual de ingresos y margen verificable. |
+| `GET /metrics/channel-share` | Participación de ingresos por canal durante el mes actual. |
+
+**Roles:** `admin`, `analista`, `vendedor`, `auditor`.
+
+## 9. Resumen administrativo
 
 ### `GET /admin/summary`
 
@@ -551,7 +598,7 @@ Devuelve métricas actuales desde PostgreSQL. Las empresas se cuentan una vez y 
 }
 ```
 
-## 9. Google Workspace
+## 10. Google Workspace
 
 La conexión de Workspace es independiente del inicio de sesión con Google de Supabase.
 El usuario debe tener una sesión MITIS activa para iniciar la vinculación; el

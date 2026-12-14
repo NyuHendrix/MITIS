@@ -1,27 +1,66 @@
 import { useState } from 'react';
-import { Check, Mail, ShieldCheck, Upload } from 'lucide-react';
+import { FileJson, Upload } from 'lucide-react';
+import { agentsApi } from '../../api/agents.api.js';
+import AgentRunResult from './AgentRunResult.jsx';
 
 export default function InvoiceReaderPage() {
-  const [mailbox,setMailbox]=useState(true);
-  const invoices=[
-    ['FAC-001028','Café Central S.A.','₡148.500','Validado','3-101-884932'],
-    ['FAC-001027','Distribuidora La Finca','₡86.240','Validado','3-102-440018'],
-    ['FAC-001026','Eco Papel CR','₡42.800','Firma revisada','3-101-777012']
-  ];
+  const [invoiceText, setInvoiceText] = useState('');
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const loadFile = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > 1024 * 1024) {
+      setError('El archivo JSON no debe superar 1 MB.');
+      return;
+    }
+    try {
+      setError('');
+      setInvoiceText(await file.text());
+    } catch {
+      setError('No se pudo leer el archivo seleccionado.');
+    }
+  };
+
+  const validateInvoice = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setResult(null);
+    try {
+      const parsed = JSON.parse(invoiceText);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('El JSON debe contener un objeto de factura.');
+      }
+      const factura = parsed.factura || parsed;
+      setResult(await agentsApi.run('lector_facturas', { factura }, 'validar'));
+    } catch (requestError) {
+      setError(requestError instanceof SyntaxError
+        ? 'El contenido no es JSON válido.'
+        : requestError.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="agent-page">
-      <div className="mitis-page-head"><div><p>Agente fiscal</p><h1>Lector de facturas electrónicas</h1></div><button className="mitis-button primary"><Upload size={15}/>Cargar XML</button></div>
-      <section className="invoice-layout">
-        <article className="mitis-card">
-          <div className="invoice-mailbox"><span><Mail size={20}/></span><div><h2>Buzón de recepción</h2><p>facturas@cafecentral.cr</p></div><button type="button" className={mailbox?'active':''} onClick={()=>setMailbox(!mailbox)} aria-label="Activar buzón"><i/></button></div>
-          <div className="invoice-status"><ShieldCheck size={18}/><div><strong>Conexión fiscal activa</strong><span>Última revisión 30 nov 2026 · 08:42</span></div></div>
-        </article>
-        <article className="mitis-card"><h2>Carga manual</h2><p className="mitis-card__sub">XML de Hacienda o factura PDF</p><button className="agent-upload agent-upload--small" type="button"><Upload size={22}/><strong>Seleccionar documento</strong><span>XML · PDF · máx. 25 MB</span></button></article>
+      <div className="mitis-page-head"><div><p>Validación aritmética de factura estructurada</p><h1>Lector de facturas</h1></div></div>
+      <section className="mitis-card">
+        <h2><FileJson size={18}/> Validar factura JSON</h2>
+        <p className="mitis-card__sub">Este flujo valida una factura ya estructurada. No extrae XML/PDF, no realiza OCR y no registra comprobantes.</p>
+        <label className="agent-upload agent-upload--small">
+          <Upload size={22}/><strong>Seleccionar archivo JSON</strong><span>Máximo 1 MB</span>
+          <input type="file" accept=".json,application/json" onChange={loadFile} />
+        </label>
+        <form onSubmit={validateInvoice}>
+          <label>Factura JSON<textarea className="mitis-input" rows={12} value={invoiceText} onChange={(event) => setInvoiceText(event.target.value)} placeholder='{"emisor":"...","receptor":"...","numero":"...","fecha":"2026-12-01","moneda":"CRC","subtotal":100,"impuestos":13,"total":113,"lineas":[...]}' required /></label>
+          <button className="mitis-button primary" type="submit" disabled={busy || !invoiceText.trim()}>{busy ? 'Validando…' : 'Validar factura'}</button>
+        </form>
       </section>
-      <section className="mitis-card" style={{marginTop:14}}>
-        <h2>Comprobantes recientes</h2><p className="mitis-card__sub">Historial de validaciones</p>
-        <table className="mitis-table"><thead><tr><th>Documento</th><th>Proveedor</th><th>Cédula</th><th>Total</th><th>Estado</th></tr></thead><tbody>{invoices.map((row)=><tr key={row[0]}>{row.map((value,index)=><td key={value}>{index===4?<span className="mitis-status"><Check size={12}/>{value}</span>:value}</td>)}</tr>)}</tbody></table>
-      </section>
+      <AgentRunResult result={result} error={error} title="Resultado de validación" />
     </div>
   );
 }

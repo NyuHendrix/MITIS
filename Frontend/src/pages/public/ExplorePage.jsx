@@ -4,20 +4,25 @@
  */
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
-import CatalogCard from '../../components/landing/CatalogCard.jsx';
-import DetailDialog from '../../components/landing/DetailDialog.jsx';
+import { ArrowRight, Check } from 'lucide-react';
 import LandingHeader from '../../components/landing/LandingHeader.jsx';
 import LandingFooter from '../../components/landing/LandingFooter.jsx';
 import { CATEGORIES, searchItems, getCategoryCount } from '../../data/landingData.js';
+import breidyImage from '../../img/landing slide/Breidy.jpeg';
+import marginImage from '../../img/landing slide/margenReal.jpeg';
+import integrationImage from '../../img/screen-6.png';
+import privacyImage from '../../img/landing slide/privacidadDatos.jpeg';
+import templateImage from '../../img/screen-11.png';
 
 export default function ExplorePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialCategory = searchParams.get('categoria') || 'todo';
   const [activeCategory, setActiveCategory] = useState(initialCategory);
-  const [dialogItem, setDialogItem] = useState(null);
 
   const items = searchItems('', activeCategory);
+  const categoryCards = CATEGORIES
+    .map((category) => ({ ...category, items: items.filter((item) => item.categorySlug === category.slug) }))
+    .filter((category) => category.items.length > 0);
 
   const selectCategory = (slug) => {
     setActiveCategory(slug);
@@ -60,8 +65,8 @@ export default function ExplorePage() {
         </section>
 
         <section className="explore-grid" aria-label="Resultados del catálogo">
-          {items.length > 0 ? (
-            items.map((item) => <CatalogCard key={item.slug} item={item} onInfo={setDialogItem} />)
+          {categoryCards.length > 0 ? (
+            categoryCards.map((category) => <CatalogCategoryCard key={category.slug} category={category} />)
           ) : (
             <div className="land-empty">
               <p>No hay elementos en esta categoría.</p>
@@ -77,7 +82,45 @@ export default function ExplorePage() {
         </section>
       </main>
       <LandingFooter />
-      <DetailDialog open={Boolean(dialogItem)} item={dialogItem} onClose={() => setDialogItem(null)} />
     </div>
+  );
+}
+
+const CATEGORY_IMAGES = {
+  agentes: breidyImage,
+  analisis: marginImage,
+  integraciones: integrationImage,
+  cumplimiento: privacyImage,
+  plantillas: templateImage,
+};
+
+function CatalogCategoryCard({ category }) {
+  const { items } = category;
+  return (
+    <article className={`catalog-category-card catalog-category-card--${category.slug}`}>
+      <div className="catalog-category-card__visual">
+        <img src={CATEGORY_IMAGES[category.slug] || items[0].image} alt="" />
+        <span>{items.length} {items.length === 1 ? 'herramienta' : 'herramientas'}</span>
+      </div>
+      <div className="catalog-category-card__body">
+        <h2>{category.name}</h2>
+        <p>{category.description}</p>
+        <ul>
+          {items.map((item) => (
+            <li key={item.slug}>
+              <Check size={13} aria-hidden="true" />
+              <div>
+                <Link to={`/detalle/${item.slug}`}>{item.title}</Link>
+                <small>{item.description}</small>
+              </div>
+              <em>{item.duration}</em>
+            </li>
+          ))}
+        </ul>
+        <Link className="catalog-category-card__link" to={`/buscar?categoria=${category.slug}`}>
+          Ver herramientas <ArrowRight size={15} aria-hidden="true" />
+        </Link>
+      </div>
+    </article>
   );
 }

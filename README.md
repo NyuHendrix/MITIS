@@ -28,7 +28,7 @@ MITIS es una plataforma operativa diseñada para pequeñas y medianas empresas q
 | Base de datos | PostgreSQL (RLS + triggers de auditoría) |
 | Validación | Joi |
 | Seguridad | JWT, Helmet, express-rate-limit |
-| Agentes/IA | Orquestador propio (Breidy) con motor determinista |
+| Agentes/IA | Kimi (Moonshot) para explicar resultados + cálculos y validaciones deterministas |
 
 ---
 
@@ -37,6 +37,12 @@ MITIS es una plataforma operativa diseñada para pequeñas y medianas empresas q
 El backend expone una **API REST protegida con JWT y RBAC**. Cada consulta aplica `organizacion_id` extraído del token, reforzado por **Row Level Security (RLS)** en PostgreSQL. Los agentes operan sobre este mismo esquema: leen datos reales, ejecutan lógica determinista y dejan evidencia auditada en cada paso.
 
 Los secretos viven en `.env` y GitHub Secrets. Nunca en el repo.
+
+Para activar las respuestas de Kimi, configura `KIMI_API_KEY` en `Backend/.env`.
+El frontend nunca recibe ni almacena esa clave; sin ella, los agentes conservan
+sus resultados deterministas y reportan que Kimi no está configurado.
+Cada usuario también debe habilitar “Análisis con Breidy IA” en el Centro de
+privacidad; de lo contrario, no se envían datos a Kimi.
 
 ---
 

@@ -17,11 +17,16 @@ const PROVEEDORES = {
     modeloDefault: 'gemini-2.5-flash',
     limites: LIMITES_IA.GEMINI,
   },
+  kimi: {
+    baseUrl: 'https://api.moonshot.ai/v1',
+    modeloDefault: 'kimi-k3.1-pro',
+  },
 };
 
 async function chatCompletion(messages, opciones = {}) {
   const proveedor = PROVEEDORES[env.aiProvider];
   if (!proveedor) throw new Error('Proveedor de IA no soportado');
+  if (!env.aiApiKey) throw new Error(`Falta la clave de API para el proveedor ${env.aiProvider}.`);
 
   const body = {
     model: opciones.modelo || env.aiModel || proveedor.modeloDefault,
@@ -37,15 +42,21 @@ async function chatCompletion(messages, opciones = {}) {
       Authorization: `Bearer ${env.aiApiKey}`,
     },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30000),
   });
 
   if (!response.ok) {
-    const errorBody = await response.text();
-    throw new Error(`Error en proveedor de IA (${response.status}): ${errorBody}`);
+    const error = new Error(`Error en proveedor de IA (${response.status}).`);
+    error.status = 502;
+    throw error;
   }
 
   const data = await response.json();
-  return data.choices[0].message.content;
+  const content = data.choices?.[0]?.message?.content;
+  if (typeof content !== 'string' || !content.trim()) {
+    throw new Error('El proveedor de IA devolvió una respuesta vacía o inválida.');
+  }
+  return content.trim();
 }
 
 module.exports = { chatCompletion };

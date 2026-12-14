@@ -95,6 +95,15 @@
 .document-actions { display:flex;gap:7px;margin-top:8px; }
 .document-actions button { min-height:34px;display:flex;align-items:center;gap:5px;border:1px solid var(--dash-border);border-radius:999px;background:var(--dash-paper);padding:0 9px;font-size:10px; }
 .document-conversation>.mitis-ask { margin-top:auto; }
+.agent-period-form { display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:14px; }
+.agent-period-form label { display:grid;gap:6px;min-width:180px;color:var(--dash-secondary);font-size:11px; }
+.agent-run-result { margin-top:14px; }
+.agent-run-result pre,.agent-page pre { max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:10px;background:var(--dash-bg);padding:12px;font-size:11px; }
+.agent-run-result summary { cursor:pointer;font-size:12px;font-weight:600; }
+.accounting-summary { display:grid;grid-template-columns:1fr auto;gap:8px 18px;max-width:500px; }
+.accounting-summary dt { color:var(--dash-secondary); }
+.accounting-summary dd { margin:0;font-weight:700; }
+.agent-upload input[type="file"] { max-width:100%;margin-top:5px; }
 .breidy-chat-layout { min-height:560px;display:grid;grid-template-columns:260px 1fr;border:1px solid var(--dash-border);border-radius:20px;overflow:hidden;background:var(--dash-paper); }
 .breidy-chat-aside { border-right:1px solid var(--dash-border);padding:18px;text-align:center; }
 .breidy-chat-aside>img { width:112px;height:112px;border-radius:50%;object-fit:cover;margin:auto; }

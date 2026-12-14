@@ -1,23 +1,34 @@
 # Agentes backend de MITIS
 
 Los agentes se implementan en `src/services/agentes/` y se exponen mediante
-`POST /api/v1/agentes/ejecutar`. No seleccionan ni llaman a proveedores de IA:
-Breidy usa reglas deterministas y los análisis leen PostgreSQL directamente.
-La columna heredada `agentes.proveedor_ia` es metadato de compatibilidad; no
+`POST /api/v1/agentes/ejecutar`. Los análisis y validaciones conservan reglas
+deterministas; Kimi redacta una explicación basada en un resumen controlado de
+sus resultados, sin reemplazar los cálculos ni los avisos de seguridad. La
+columna heredada `agentes.proveedor_ia` es metadato de compatibilidad; no
 configura ni enruta llamadas.
+
+Configura `KIMI_API_KEY` en `Backend/.env` para usar la API de Moonshot. Es
+posible elegir el modelo con `KIMI_MODEL` (por defecto `kimi-k3.1-pro`). Si no
+hay una clave configurada, las operaciones deterministas siguen disponibles y
+la respuesta incluye `ia.estado: "no_configurada"`. Además, cada usuario debe
+tener activo el consentimiento `ai_recommendations`; sin él se devuelve
+`ia.estado: "consentimiento_requerido"` y no se llama a Kimi. Kimi solo recibe los
+hechos mínimos necesarios para redactar; no recibe identificadores de usuario,
+correos, datos de facturas ni fragmentos de documentos. Los errores del
+proveedor se reportan y no se ocultan con una respuesta inventada.
 
 ## Agentes disponibles
 
 | Agente | Rol permitido | Acción | Entrada principal / resultado |
 |---|---|---|---|
-| `breidy` | admin, analista, vendedor, auditor | `interpretar` | Pregunta y fechas opcionales; reconoce una intención y delega. |
-| `analista_margenes` | admin | `analizar` | Periodo; margen bruto por producto usando costos guardados en cada venta. |
-| `analista_reportes` | admin, vendedor | `resumen` | Periodo; totales y desglose de ventas por producto y canal. Respuesta JSON, no PDF. |
-| `lector_facturas` | analista | `validar` | Factura ya estructurada; revisa consistencia aritmética. No extrae archivos ni la registra. |
-| `chat_documentos` | admin, analista, vendedor, auditor | `consultar` | Pregunta; declara que no hay documentos indexados hasta integrar un repositorio RAG. |
+| `breidy` | admin, analista, vendedor, auditor, collaborator, client | `interpretar` | Pregunta y fechas opcionales; reconoce una intención y delega. |
+| `analista_margenes` | admin, vendedor, client | `analizar` | Periodo; margen bruto por producto usando costos guardados en cada venta. |
+| `analista_reportes` | admin, vendedor, client | `resumen` | Periodo; totales y desglose de ventas por producto y canal. Respuesta JSON, no PDF. |
+| `lector_facturas` | admin, analista, collaborator | `validar` | Factura ya estructurada; revisa consistencia aritmética. No extrae archivos ni la registra. |
+| `chat_documentos` | admin, analista, vendedor, auditor, collaborator, client | `consultar` | Pregunta; declara que no hay documentos indexados hasta integrar un repositorio RAG. |
 | `generador_multimedia` | admin | `generar_resumen` | Periodo; devuelve indicadores y series para que el cliente construya una visualización. |
-| `asistente_soporte` | vendedor | `responder` | Pregunta; responde temas frecuentes o recomienda escalar a una persona. |
-| `cumplimiento` | auditor | `consultar_estado` | `usuario_id` o `finalidad`; consulta consentimientos del tenant autenticado, solo lectura. |
+| `asistente_soporte` | admin, analista, vendedor, auditor, collaborator, client | `responder` | Pregunta; responde temas frecuentes o recomienda escalar a una persona. |
+| `cumplimiento` | admin, auditor | `consultar_estado` | `usuario_id` o `finalidad`; consulta consentimientos del tenant autenticado, solo lectura. |
 | `asistente_contable` | admin | `cierre_preliminar`, `alcance` | Borrador basado en ventas/costos existentes o inventario de capacidades y faltantes. |
 
 `vendedor` corresponde al rol de cliente mostrado en la matriz de agentes. La
@@ -75,5 +86,8 @@ respuesta de cierre marca `revision_profesional_requerida: true`.
   contabilizacion, conciliacion y calculo fiscal/nómina para usarlas de extremo
   a extremo.
 
-No se envían preguntas, datos personales ni ventas a APIs externas desde estos
-agentes.
+Kimi no recibe la pregunta original, identificadores, correos, contenido de
+facturas ni fragmentos de documentos. Para redactar resúmenes recibe agregados
+de ventas limitados a 20 filas con producto/canal y montos; soporte recibe solo
+la respuesta genérica de su guía. Evalúa este flujo según la política de datos
+de tu organización antes de habilitar una clave de Kimi.
