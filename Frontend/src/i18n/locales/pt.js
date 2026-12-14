@@ -11,7 +11,7 @@ export default {
     gallery: { title: 'Ferramentas para operar com mais calma', description: 'Explore recursos que reunem dados, automação e análise.', aria: 'Galeria visual das ferramentas MITIS', items: [
       { label: 'Breidy · Assistente IA', alt: 'Assistente Breidy da MITIS' }, { label: 'Leitor de faturas', alt: 'Módulo leitor de faturas eletrônicas' }, { label: 'Análise de margem', alt: 'Módulo de análise de margem' }, { label: 'Narrador de relatórios', alt: 'Módulo narrador de relatórios' }, { label: 'Proteção de dados', alt: 'Módulo de conformidade e proteção de dados' }
     ] },
-    promo: { title: 'Experimente a MITIS sem pressa', description: '14 dias de acesso completo. Sem cartão. Sem compromisso.', cta: 'Começar teste' },
+    promo: { title: 'Experimente a MITIS sem pressa', description: '7 dias de acesso. Sem cartão. Sem compromisso.', cta: 'Começar teste' },
     trust: { title: 'Projetado para a calma operacional', automationTitle: 'Automação consciente', automationText: 'Os agentes fazem o trabalho repetitivo para você decidir com clareza.', securityTitle: 'Segurança conforme à Lei 8968', securityText: 'Seus dados são criptografados e nunca usados para treinar modelos.', intelligenceTitle: 'Inteligência explicável', intelligenceText: 'Toda resposta da Breidy mostra suas fontes e o modo de evidência quando necessário.' },
     support: { eyebrow: 'Estamos aqui para ajudar', title: 'Precisa de suporte?', description: 'Converse com nosso assistente de suporte para resolver suas dúvidas e continuar com tranquilidade.', cta: 'Entrar em contato', imageAlt: 'Equipe da MITIS pronta para ajudar' },
     footer: { tagline: 'Agentes de IA serenos para organizar, analisar e cumprir.', aria: 'Rodapé', cookies: 'Preferências de cookies' },

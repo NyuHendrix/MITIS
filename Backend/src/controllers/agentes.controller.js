@@ -1,11 +1,32 @@
 const db = require('../config/db');
 const agentes = require('../services/agentes/registro');
 const agenteResponder = require('../services/ia/agentResponder');
+const {
+  estadoCapacidades,
+  disponibleVision,
+  disponibleImagen,
+} = require('../services/ia/provider');
+const clasificador = require('../services/ia/clasificadorIntenciones');
+const embeddings = require('../services/ia/modelosLocal/embeddings');
+const pronostico = require('../services/ia/modelosLocal/pronostico');
+const mapeoColumnas = require('../services/ia/mapeoColumnas');
+const ragDocumentos = require('../services/ia/ragDocumentos');
 
 function crearError(mensaje, status) {
   const error = new Error(mensaje);
   error.status = status;
   return error;
+}
+
+const AGENT_ROLE_ALIASES = Object.freeze({
+  admin_maestro: 'admin',
+  pyme: 'vendedor',
+  colaborador: 'analista',
+});
+
+function rolesPublicos(roles) {
+  const aliases = { admin: 'admin_maestro', vendedor: 'pyme', analista: 'colaborador' };
+  return [...new Set(roles.flatMap((role) => [role, aliases[role]].filter(Boolean)))];
 }
 
 async function registrarEjecucion({
@@ -50,7 +71,8 @@ async function ejecutar({ codigo, accion, parametros, usuario, profundidad = 0 }
   if (!rows[0]) throw crearError('Agente no disponible.', 404);
 
   const inicio = Date.now();
-  if (!definicion.roles.includes(usuario.rol)) {
+  const effectiveRole = AGENT_ROLE_ALIASES[usuario.rol] || usuario.rol;
+  if (!definicion.roles.includes(effectiveRole)) {
     await registrarEjecucion({
       organizacionId: usuario.organizacion_id,
       usuarioId: usuario.id,
@@ -146,7 +168,7 @@ async function listar(req, res, next) {
         codigo,
         nombre: definicion.nombre,
         proposito: definicion.proposito,
-        roles_permitidos: definicion.roles,
+        roles_permitidos: rolesPublicos(definicion.roles),
       }));
     return res.json(disponibles);
   } catch (error) {
@@ -169,4 +191,28 @@ async function ejecutarAgente(req, res, next) {
   }
 }
 
-module.exports = { listar, ejecutarAgente };
+async function modelos(req, res, next) {
+  try {
+    const capacidades = estadoCapacidades();
+    return res.json({
+      proveedor: capacidades,
+      capacidades: {
+        chat: capacidades.configurado,
+        vision: disponibleVision(),
+        imagen: disponibleImagen(),
+      },
+      modelos_locales: [
+        { nombre: clasificador.MODELO, uso: 'clasificación de intenciones y selección de agente' },
+        { nombre: embeddings.MODELO, uso: 'búsqueda semántica de documentos y preguntas frecuentes' },
+        { nombre: mapeoColumnas.MODELO, uso: 'sugerencia de mapeo de columnas CSV' },
+        { nombre: pronostico.MODELO, uso: 'pronóstico lineal de series de ventas' },
+        { nombre: ragDocumentos.MODELO, uso: 'recuperación de fragmentos de documentos internos' },
+      ],
+      clasificador: clasificador.descripcion(),
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+module.exports = { listar, ejecutarAgente, modelos };

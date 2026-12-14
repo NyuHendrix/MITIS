@@ -1,4 +1,5 @@
 const consultaDeterminista = require('../consultaDeterminista.service');
+const clasificador = require('../ia/clasificadorIntenciones');
 const { validar, exigirAccion } = require('./compartido');
 const Joi = require('joi');
 
@@ -20,13 +21,30 @@ const destinos = [
   { agente: 'generador_multimedia', accion: 'generar_resumen', temas: ['imagen', 'visual', 'compartir'] },
   { agente: 'asistente_soporte', accion: 'responder', temas: ['ayuda', 'soporte', 'cómo'] },
   { agente: 'cumplimiento', accion: 'consultar_estado', temas: ['consentimiento', 'retención', 'cumplimiento'] },
+  { agente: 'mapeo_csv', accion: 'sugerir', temas: ['csv', 'columna', 'encabezado', 'mapeo'] },
 ];
+
+function extraerEncabezados(pregunta) {
+  const coincidencia = pregunta.match(/(?:columnas|encabezados)[^:\n]{0,40}:\s*(.+)$/i);
+  if (!coincidencia) return null;
+  const encabezados = coincidencia[1]
+    .split(',')
+    .map((valor) => valor.trim())
+    .filter(Boolean)
+    .slice(0, 100);
+  return encabezados.length ? encabezados : null;
+}
 
 async function ejecutar({ accion, parametros }) {
   exigirAccion(accion, 'interpretar');
   const entrada = validar(esquemaAgente, parametros);
   const preguntaNormalizada = entrada.pregunta.toLocaleLowerCase('es');
-  const destino = destinos.find((item) => item.temas.some((tema) => preguntaNormalizada.includes(tema)));
+  const prediccion = clasificador.clasificarAgente(entrada.pregunta);
+  const destinoPorModelo = prediccion.agente
+    ? destinos.find((item) => item.agente === prediccion.agente)
+    : null;
+  const destino = destinoPorModelo
+    || destinos.find((item) => item.temas.some((tema) => preguntaNormalizada.includes(tema)));
 
   if (!destino) {
     return {
@@ -51,6 +69,16 @@ async function ejecutar({ accion, parametros }) {
   if (destino.agente === 'lector_facturas' && entrada.factura) {
     parametrosDelegados.factura = entrada.factura;
   }
+  if (destino.agente === 'mapeo_csv') {
+    const encabezados = extraerEncabezados(entrada.pregunta);
+    if (!encabezados) {
+      return {
+        intencion: 'encabezados_requeridos',
+        mensaje: 'Indique los encabezados del CSV con el formato "columnas: fecha, producto, cantidad" para sugerir el mapeo.',
+      };
+    }
+    parametrosDelegados.encabezados = encabezados;
+  }
 
   const accionDelegada = destino.agente === 'asistente_contable'
     && (!parametrosDelegados.desde || !parametrosDelegados.hasta)
@@ -67,26 +95,33 @@ async function ejecutar({ accion, parametros }) {
   };
 }
 
+function intencionPorPalabrasClave(normalizada) {
+  if (normalizada.includes('margen')) return 'margen_por_producto';
+  if (normalizada.includes('más vendido') || normalizada.includes('mas vendido')) {
+    return 'productos_mas_vendidos';
+  }
+  if (normalizada.includes('vendedor')) return 'ventas_por_vendedor';
+  if (normalizada.includes('tendencia') || normalizada.includes('mensual')) {
+    return 'tendencia_mensual';
+  }
+  if (normalizada.includes('venta') || normalizada.includes('reporte')) return 'ventas_por_periodo';
+  return null;
+}
+
 async function procesarConsulta(organizacionId, pregunta) {
   const normalizada = pregunta.toLocaleLowerCase('es');
   const fechas = pregunta.match(/\b\d{4}-\d{2}-\d{2}\b/g) || [];
-  let intencion;
-  let parametros = {};
+  const prediccion = clasificador.clasificarConsulta(pregunta);
+  let intencion = prediccion.intencion || intencionPorPalabrasClave(normalizada);
+  const parametros = {};
 
-  if (normalizada.includes('margen')) {
-    intencion = 'margen_por_producto';
-  } else if (normalizada.includes('más vendido') || normalizada.includes('mas vendido')) {
-    intencion = 'productos_mas_vendidos';
+  if (intencion === 'productos_mas_vendidos') {
     const limite = normalizada.match(/\b(?:top|limite|límite)\s*(\d{1,2})\b/);
     parametros.limite = limite ? Math.min(Number(limite[1]), 50) : 10;
-  } else if (normalizada.includes('vendedor')) {
-    intencion = 'ventas_por_vendedor';
-  } else if (normalizada.includes('tendencia') || normalizada.includes('mensual')) {
-    intencion = 'tendencia_mensual';
+  }
+  if (intencion === 'tendencia_mensual') {
     const anio = normalizada.match(/\b20\d{2}\b/);
     if (anio) parametros.anio = Number(anio[0]);
-  } else if (normalizada.includes('venta') || normalizada.includes('reporte')) {
-    intencion = 'ventas_por_periodo';
   }
 
   if (intencion === 'ventas_por_periodo' || intencion === 'ventas_por_vendedor') {

@@ -25,13 +25,15 @@ router.get('/resumen', verifyJWT, rbac(...readRoles), async (req, res) => {
 
 router.get('/modulos', verifyJWT, rbac(...readRoles), async (req, res) => {
   const organizationId = req.usuario.organizacion_id;
-  await db.query(
-    `INSERT INTO erp_modulos_configuracion (organizacion_id, modulo)
-     SELECT $1, modulo
-     FROM unnest(ARRAY['contabilidad','inventario','crm','rrhh','proyectos','compras']::text[]) AS modulo
-     ON CONFLICT (organizacion_id, modulo) DO NOTHING`,
-    [organizationId]
-  );
+  if (req.usuario.rol !== 'auditor') {
+    await db.query(
+      `INSERT INTO erp_modulos_configuracion (organizacion_id, modulo)
+       SELECT $1, modulo
+       FROM unnest(ARRAY['contabilidad','inventario','crm','rrhh','proyectos','compras']::text[]) AS modulo
+       ON CONFLICT (organizacion_id, modulo) DO NOTHING`,
+      [organizationId]
+    );
+  }
   const { rows } = await db.query(
     `SELECT modulo, activo, configuracion, actualizado_en
      FROM erp_modulos_configuracion

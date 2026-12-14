@@ -136,16 +136,18 @@ async function createAccount({ email, passwordHash, organization, taxId, aiRecom
     await client.query('BEGIN');
     const roleResult = await client.query(
       'SELECT id_rol FROM roles WHERE codigo = $1',
-      ['admin']
+      ['pyme']
     );
     if (!roleResult.rows[0]) {
-      throw new Error('No se encontró el rol de administrador requerido para el registro.');
+      throw new Error('No se encontró el rol PYME requerido para el registro.');
     }
 
     const organizationResult = await client.query(
-      `INSERT INTO organizaciones (nombre, identificacion_legal)
-       VALUES ($1, NULLIF($2, ''))
-       RETURNING id`,
+      `INSERT INTO organizaciones (
+         nombre, identificacion_legal, estado_suscripcion, prueba_hasta
+       )
+       VALUES ($1, NULLIF($2, ''), 'trial', now() + interval '7 days')
+       RETURNING id, estado_suscripcion, prueba_hasta`,
       [organization, taxId || null]
     );
     const organizationId = organizationResult.rows[0].id;
@@ -156,7 +158,12 @@ async function createAccount({ email, passwordHash, organization, taxId, aiRecom
        RETURNING id, organizacion_id, email`,
       [organizationId, roleResult.rows[0].id_rol, authUserId, email, passwordHash]
     );
-    const user = { ...userResult.rows[0], rol: 'admin' };
+    const user = {
+      ...userResult.rows[0],
+      rol: 'pyme',
+      estado_suscripcion: organizationResult.rows[0].estado_suscripcion,
+      prueba_hasta: organizationResult.rows[0].prueba_hasta,
+    };
     const consentRecords = [
       ['terms', 'Aceptación de términos y condiciones', true],
       ['privacy', 'Aceptación de política de privacidad', true],
@@ -215,6 +222,8 @@ function publicUser(user) {
     rol: user.rol,
     role: user.rol,
     organizacion_id: user.organizacion_id,
+    subscriptionStatus: user.estado_suscripcion,
+    trialEndsAt: user.prueba_hasta,
   };
 }
 
@@ -241,9 +250,11 @@ router.post('/oauth/google', validate(googleExchangeSchema), async (req, res, ne
   try {
     const identity = await getGoogleIdentity(req.body.accessToken);
     const { rows } = await db.query(
-      `SELECT u.id, u.organizacion_id, u.email, u.auth_user_id, r.codigo AS rol
+      `SELECT u.id, u.organizacion_id, u.email, u.auth_user_id, r.codigo AS rol,
+              o.estado_suscripcion, o.prueba_hasta
        FROM usuarios u
        JOIN roles r ON r.id_rol = u.id_rol
+       JOIN organizaciones o ON o.id = u.organizacion_id
        WHERE u.auth_user_id = $1 OR LOWER(u.email) = $2
        LIMIT 2`,
       [identity.id, identity.email]
@@ -317,9 +328,11 @@ router.post('/oauth/google/register', validate(googleRegisterSchema), async (req
 router.post('/login', validate(loginSchema), async (req, res) => {
   const email = req.body.email;
   const { rows } = await db.query(
-    `SELECT u.id, u.organizacion_id, u.email, u.password_hash, r.codigo AS rol
+    `SELECT u.id, u.organizacion_id, u.email, u.password_hash, r.codigo AS rol,
+            o.estado_suscripcion, o.prueba_hasta
      FROM usuarios u
      JOIN roles r ON r.id_rol = u.id_rol
+     JOIN organizaciones o ON o.id = u.organizacion_id
      WHERE LOWER(u.email) = $1 AND u.activo = true
      LIMIT 2`,
     [email]
@@ -365,9 +378,11 @@ router.post('/logout', verifyJWT, async (req, res) => {
 
 router.get('/me', verifyJWT, async (req, res) => {
   const { rows } = await db.query(
-    `SELECT u.id, u.organizacion_id, u.email, r.codigo AS rol
+    `SELECT u.id, u.organizacion_id, u.email, r.codigo AS rol,
+            o.estado_suscripcion, o.prueba_hasta
      FROM usuarios u
      JOIN roles r ON r.id_rol = u.id_rol
+     JOIN organizaciones o ON o.id = u.organizacion_id
      WHERE u.id = $1 AND u.organizacion_id = $2 AND u.activo = true`,
     [req.usuario.id, req.usuario.organizacion_id]
   );

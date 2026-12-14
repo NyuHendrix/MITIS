@@ -28,7 +28,7 @@ export default {
         { label: 'Protección de datos', alt: 'Módulo de cumplimiento y protección de datos' }
       ]
     },
-    promo: { title: 'Prueba MITIS sin prisa', description: '14 días de acceso completo. Sin tarjeta. Sin compromiso.', cta: 'Comenzar prueba' },
+    promo: { title: 'Prueba MITIS sin prisa', description: '7 días de acceso completo. Sin tarjeta. Sin compromiso.', cta: 'Comenzar prueba' },
     trust: {
       title: 'Diseñado para la calma operativa', automationTitle: 'Automatización consciente', automationText: 'Los agentes hacen el trabajo repetitivo para que tú decidas con claridad.',
       securityTitle: 'Seguridad conforme a la Ley 8968', securityText: 'Tus datos están cifrados y nunca se usan para entrenar modelos.',

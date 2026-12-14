@@ -7,6 +7,12 @@ const { ROLES } = require('../config/constants');
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const allowedRoles = Object.values(ROLES);
 const SESSION_MAX_AGE_MS = 8 * 60 * 60 * 1000;
+const TRIAL_EXEMPT_PATHS = [
+  /\/auth\/(?:me|logout)$/,
+  /\/payments\/(?:stripe|paypal)\//,
+  /\/consentimientos(?:\/|$)/,
+  /\/account(?:\/|$)/,
+];
 
 function hashIp(ip) {
   return crypto.createHash('sha256').update(ip || 'unknown').digest('hex');
@@ -78,6 +84,11 @@ async function resolveSession(req) {
   return null;
 }
 
+function isTrialExempt(req) {
+  const pathname = String(req.originalUrl || req.path || '').split('?')[0];
+  return TRIAL_EXEMPT_PATHS.some((pattern) => pattern.test(pathname));
+}
+
 const verifyJWT = async (req, res, next) => {
   try {
     const session = await resolveSession(req);
@@ -90,12 +101,48 @@ const verifyJWT = async (req, res, next) => {
       rol: session.rol,
     };
     req.sessionId = session.sessionId;
+
+    if (session.rol !== 'admin_maestro' && !isTrialExempt(req)) {
+      const { rows } = await db.query(
+        `SELECT estado_suscripcion, prueba_hasta
+         FROM organizaciones
+         WHERE id = $1`,
+        [session.organizacion_id]
+      );
+      const subscription = rows[0];
+      const trialValid = subscription?.estado_suscripcion === 'trial'
+        && subscription.prueba_hasta
+        && new Date(subscription.prueba_hasta) > new Date();
+      if (!subscription) {
+        return res.status(403).json({
+          code: 'SUBSCRIPTION_STATUS_UNAVAILABLE',
+          mensaje: 'No pudimos verificar el estado de la cuenta.',
+        });
+      }
+      if (subscription.estado_suscripcion !== 'active' && !trialValid) {
+        if (subscription.estado_suscripcion === 'trial') {
+          await db.query(
+            `UPDATE organizaciones
+             SET estado_suscripcion = 'expired'
+             WHERE id = $1 AND estado_suscripcion = 'trial' AND prueba_hasta <= now()`,
+            [session.organizacion_id]
+          );
+        }
+        return res.status(402).json({
+          code: 'TRIAL_EXPIRED',
+          pruebaHasta: subscription.prueba_hasta,
+          mensaje: 'El periodo de prueba de 7 días terminó. Revisa los planes para continuar.',
+        });
+      }
+    }
+
     next();
-  } catch {
-    return res.status(401).json({ mensaje: 'El token es inválido o ha expirado.' });
+  } catch (error) {
+    return next(error);
   }
 };
 
 module.exports = verifyJWT;
 module.exports.resolveSession = resolveSession;
 module.exports.SESSION_MAX_AGE_MS = SESSION_MAX_AGE_MS;
+module.exports.isTrialExempt = isTrialExempt;

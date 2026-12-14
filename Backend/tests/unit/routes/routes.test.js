@@ -34,6 +34,15 @@ function makeToken(overrides = {}) {
   );
 }
 
+function mockTenantQueries(result) {
+  db.query.mockImplementation(async (query, ...params) => {
+    if (query.includes('SELECT estado_suscripcion')) {
+      return { rows: [{ estado_suscripcion: 'active', prueba_hasta: null }] };
+    }
+    return typeof result === 'function' ? result(query, ...params) : result;
+  });
+}
+
 describe('API routes', () => {
   beforeEach(() => {
     db.query.mockReset();
@@ -53,19 +62,19 @@ describe('API routes', () => {
   });
 
   test('scopes product queries to the organization in the verified token', async () => {
-    db.query.mockResolvedValue({ rows: [] });
+    mockTenantQueries({ rows: [] });
 
     const response = await request(app)
       .get('/api/v1/productos')
       .set('Authorization', `Bearer ${makeToken()}`);
 
     expect(response.status).toBe(200);
-    expect(db.query.mock.calls[0][0]).toContain('WHERE organizacion_id = $1');
-    expect(db.query.mock.calls[0][1][0]).toBe(organizationId);
+    expect(db.query.mock.calls[1][0]).toContain('WHERE organizacion_id = $1');
+    expect(db.query.mock.calls[1][1][0]).toBe(organizationId);
   });
 
   test('allows the auditor role to use read-only product routes', async () => {
-    db.query.mockResolvedValue({ rows: [] });
+    mockTenantQueries({ rows: [] });
 
     const response = await request(app)
       .get('/api/v1/productos')
@@ -75,19 +84,19 @@ describe('API routes', () => {
   });
 
   test('scopes ERP module summaries to the organization', async () => {
-    db.query.mockResolvedValue({ rows: [{ modulo: 'crm', registros: 3 }] });
+    mockTenantQueries({ rows: [{ modulo: 'crm', registros: 3 }] });
 
     const response = await request(app)
       .get('/api/v1/erp/resumen')
       .set('Authorization', `Bearer ${makeToken()}`);
 
     expect(response.status).toBe(200);
-    expect(db.query.mock.calls[0][1]).toEqual([organizationId]);
-    expect(db.query.mock.calls[0][0]).toContain('WHERE organizacion_id = $1');
+    expect(db.query.mock.calls[1][1]).toEqual([organizationId]);
+    expect(db.query.mock.calls[1][0]).toContain('WHERE organizacion_id = $1');
   });
 
   test('returns real admin metrics and counts only organizations with active admin accounts', async () => {
-    db.query.mockResolvedValue({
+    mockTenantQueries({
       rows: [{
         registered_companies: 2,
         breidy_calls: 4,
@@ -109,22 +118,24 @@ describe('API routes', () => {
       activeAutomations: 1,
       totalAutomations: 2,
     });
-    expect(db.query.mock.calls[0][0]).toContain("r.codigo = 'admin'");
-    expect(db.query.mock.calls[0][0]).toContain('JOIN public.usuarios AS u');
-    expect(db.query.mock.calls[0][1]).toEqual([organizationId]);
+    expect(db.query.mock.calls[1][0]).toContain("r.codigo IN ('admin', 'pyme')");
+    expect(db.query.mock.calls[1][0]).toContain('JOIN public.usuarios AS u');
+    expect(db.query.mock.calls[1][1]).toEqual([organizationId]);
   });
 
   test('restricts platform registration metrics to admins', async () => {
+    mockTenantQueries({ rows: [] });
     const response = await request(app)
       .get('/api/v1/admin/summary')
       .set('Authorization', `Bearer ${makeToken({ rol: 'analista' })}`);
 
     expect(response.status).toBe(403);
-    expect(db.query).not.toHaveBeenCalled();
+    expect(db.query).toHaveBeenCalledTimes(1);
+    expect(db.query.mock.calls[0][0]).toContain('SELECT estado_suscripcion');
   });
 
   test('scopes and exposes the configured report CRON jobs', async () => {
-    db.query.mockResolvedValue({
+    mockTenantQueries({
       rows: [{ codigo: 'reportes_15_dias', activo: true, hora_utc: '08:00:00' }],
     });
 
@@ -133,12 +144,12 @@ describe('API routes', () => {
       .set('Authorization', `Bearer ${makeToken()}`);
 
     expect(response.status).toBe(200);
-    expect(db.query.mock.calls[0][1]).toEqual([organizationId]);
-    expect(db.query.mock.calls[0][0]).toContain('FROM erp_cron_configuracion');
+    expect(db.query.mock.calls[1][1]).toEqual([organizationId]);
+    expect(db.query.mock.calls[1][0]).toContain('FROM erp_cron_configuracion');
   });
 
   test('stores the effective unit price and known product cost on a sale', async () => {
-    db.query.mockResolvedValue({
+    mockTenantQueries({
       rows: [{ id: 'sale-id', precio_total: '240.00', precio_unitario: '120.00' }],
     });
 
@@ -153,8 +164,8 @@ describe('API routes', () => {
       });
 
     expect(response.status).toBe(201);
-    expect(db.query.mock.calls[0][0]).toContain('round($6::numeric / $5, 2), p.costo_unitario');
-    expect(db.query.mock.calls[0][1]).toEqual([
+    expect(db.query.mock.calls[1][0]).toContain('round($6::numeric / $5, 2), p.costo_unitario');
+    expect(db.query.mock.calls[1][1]).toEqual([
       organizationId,
       productId,
       userId,
@@ -166,13 +177,15 @@ describe('API routes', () => {
   });
 
   test('rejects product updates from roles without admin permission', async () => {
+    mockTenantQueries({ rows: [] });
     const response = await request(app)
       .patch(`/api/v1/productos/${productId}`)
       .set('Authorization', `Bearer ${makeToken({ rol: 'analista' })}`)
       .send({ nombre: 'Nuevo nombre' });
 
     expect(response.status).toBe(403);
-    expect(db.query).not.toHaveBeenCalled();
+    expect(db.query).toHaveBeenCalledTimes(1);
+    expect(db.query.mock.calls[0][0]).toContain('SELECT estado_suscripcion');
   });
 
   test('login verifies the password and returns no password hash', async () => {
@@ -362,7 +375,13 @@ describe('API routes', () => {
     db.getClient.mockResolvedValue(registrationClient);
     registrationClient.query.mockImplementation((query) => {
       if (query.includes('SELECT id_rol FROM roles')) return { rows: [{ id_rol: 1 }] };
-      if (query.includes('INSERT INTO organizaciones')) return { rows: [{ id: organizationId }] };
+      if (query.includes('INSERT INTO organizaciones')) {
+        return { rows: [{
+          id: organizationId,
+          estado_suscripcion: 'trial',
+          prueba_hasta: '2026-12-21T17:00:00.000Z',
+        }] };
+      }
       if (query.includes('INSERT INTO usuarios')) {
         return { rows: [{ id: userId, organizacion_id: organizationId, email: 'google@example.com' }] };
       }
@@ -434,7 +453,13 @@ describe('API routes', () => {
     db.getClient.mockResolvedValue(registrationClient);
     registrationClient.query.mockImplementation((query) => {
       if (query.includes('SELECT id_rol FROM roles')) return { rows: [{ id_rol: 1 }] };
-      if (query.includes('INSERT INTO organizaciones')) return { rows: [{ id: organizationId }] };
+      if (query.includes('INSERT INTO organizaciones')) {
+        return { rows: [{
+          id: organizationId,
+          estado_suscripcion: 'trial',
+          prueba_hasta: '2026-12-21T17:00:00.000Z',
+        }] };
+      }
       if (query.includes('INSERT INTO usuarios')) {
         return { rows: [{ id: userId, organizacion_id: organizationId, email: 'new@example.com' }] };
       }
@@ -457,8 +482,10 @@ describe('API routes', () => {
     expect(response.body.user).toMatchObject({
       id: userId,
       email: 'new@example.com',
-      role: 'admin',
+      role: 'pyme',
       organizacion_id: organizationId,
+      subscriptionStatus: 'trial',
+      trialEndsAt: '2026-12-21T17:00:00.000Z',
     });
     expect(registrationClient.query).toHaveBeenCalledWith('BEGIN');
     expect(registrationClient.query).toHaveBeenCalledWith('COMMIT');

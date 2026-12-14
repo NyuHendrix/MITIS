@@ -5,7 +5,15 @@ jest.mock('../../../src/config/env', () => ({
 }));
 
 const env = require('../../../src/config/env');
-const { chatCompletion } = require('../../../src/services/ia/provider');
+const {
+  chatCompletion,
+  visionCompletion,
+  generarImagen,
+  disponibleVision,
+  disponibleImagen,
+  extraerJson,
+  estadoCapacidades,
+} = require('../../../src/services/ia/provider');
 
 describe('Proveedor de IA', () => {
   const originalFetch = global.fetch;
@@ -13,6 +21,9 @@ describe('Proveedor de IA', () => {
   beforeEach(() => {
     env.aiProvider = 'groq';
     env.aiModel = '';
+    env.aiApiKey = 'test-key';
+    env.aiVisionModel = '';
+    env.aiImageModel = '';
   });
 
   afterEach(() => {
@@ -53,5 +64,73 @@ describe('Proveedor de IA', () => {
         body: expect.stringContaining('"model":"kimi-k3.1-pro"'),
       })
     );
+  });
+
+  test('envía imágenes en base64 al modelo de visión del proveedor', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: '{"emisor":"Demo"}' } }] }),
+    });
+
+    await expect(visionCompletion({
+      prompt: 'Extrae la factura.',
+      imagenes: [{ base64: 'QUJD', tipo: 'image/png' }],
+    })).resolves.toBe('{"emisor":"Demo"}');
+
+    const [url, opciones] = global.fetch.mock.calls[0];
+    expect(url).toBe('https://api.groq.com/openai/v1/chat/completions');
+    const body = JSON.parse(opciones.body);
+    expect(body.model).toBe('meta-llama/llama-4-scout-17b-16e-instruct');
+    expect(body.messages[0].content).toEqual([
+      { type: 'text', text: 'Extrae la factura.' },
+      { type: 'image_url', image_url: { url: 'data:image/png;base64,QUJD' } },
+    ]);
+  });
+
+  test('informa indisponibilidad de visión cuando falta clave o modelo', () => {
+    expect(disponibleVision()).toBe(true);
+
+    env.aiProvider = 'kimi';
+    expect(disponibleVision()).toBe(false);
+
+    env.aiProvider = 'groq';
+    env.aiApiKey = '';
+    expect(disponibleVision()).toBe(false);
+  });
+
+  test('genera imágenes solo cuando hay modelo de imagen configurado', async () => {
+    expect(disponibleImagen()).toBe(false);
+    await expect(generarImagen('gráfico de ventas')).rejects.toMatchObject({ status: 503 });
+
+    env.aiImageModel = 'img-demo';
+    expect(disponibleImagen()).toBe(true);
+
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [{ b64_json: 'aW1h' }] }),
+    });
+
+    await expect(generarImagen('gráfico de ventas')).resolves.toEqual({
+      proveedor: 'groq',
+      modelo: 'img-demo',
+      b64_json: 'aW1h',
+      url: null,
+    });
+    expect(global.fetch.mock.calls[0][0]).toBe('https://api.groq.com/openai/v1/images/generations');
+  });
+
+  test('extrae JSON aunque venga envuelto en bloque markdown', () => {
+    expect(extraerJson('```json\n{"total": 10}\n```')).toEqual({ total: 10 });
+    expect(() => extraerJson('sin json')).toThrow('El modelo no devolvió un objeto JSON válido.');
+  });
+
+  test('describe las capacidades del proveedor activo', () => {
+    expect(estadoCapacidades()).toEqual({
+      proveedor: 'groq',
+      configurado: true,
+      modeloChat: 'openai/gpt-oss-120b',
+      modeloVision: 'meta-llama/llama-4-scout-17b-16e-instruct',
+      modeloImagen: null,
+    });
   });
 });

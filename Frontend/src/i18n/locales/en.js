@@ -28,7 +28,7 @@ export default {
         { label: 'Data protection', alt: 'Compliance and data protection module' }
       ]
     },
-    promo: { title: 'Try MITIS at your own pace', description: '14 days of full access. No card. No commitment.', cta: 'Start trial' },
+    promo: { title: 'Try MITIS at your own pace', description: '7 days of access. No card. No commitment.', cta: 'Start trial' },
     trust: {
       title: 'Designed for operational calm', automationTitle: 'Thoughtful automation', automationText: 'Agents handle repetitive work so you can decide with clarity.',
       securityTitle: 'Security compliant with Law 8968', securityText: 'Your data is encrypted and never used to train models.',

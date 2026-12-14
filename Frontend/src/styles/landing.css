@@ -1116,10 +1116,9 @@
 /* ---------- Grid & empty states ---------- */
 .explore-grid {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  align-items: stretch;
-  gap: 0.8rem;
-  margin-bottom: 4rem;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
 }
 
 .catalog-category-card {
@@ -1908,5 +1907,65 @@
   .land-plans-preview__card--recommended {
     transform: none !important;
   }
+}
+
+/* ---------- Catalog page: focused dark storefront ---------- */
+.catalog-page {
+  min-height: 100svh;
+  background:
+    radial-gradient(ellipse 60% 34% at 34% 1%, rgba(74, 117, 74, 0.26), transparent 70%),
+    radial-gradient(ellipse 44% 30% at 78% 72%, rgba(33, 92, 55, 0.16), transparent 74%),
+    #031b11;
+  color: #d8e4d9;
+}
+
+.catalog-page__content {
+  width: min(1120px, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 2.25rem 0 3.5rem;
+}
+
+.catalog-page__hero { margin: 0 0 1.35rem; }
+.catalog-page__eyebrow { color: #8faf91; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.catalog-page__hero h1 { max-width: 790px; margin: 0.35rem 0 0.45rem; color: #f3f1e6; font-family: var(--font-title); font-size: clamp(2rem, 4vw, 3.15rem); font-weight: 600; letter-spacing: -0.04em; line-height: 1.03; }
+.catalog-page__hero p { color: #c1cec1; font-size: 0.88rem; }
+
+.catalog-page__filters { display: flex; flex-wrap: wrap; gap: 0.48rem; margin: 0 0 0.8rem; }
+.catalog-page__filters button { display: inline-flex; align-items: center; gap: .38rem; min-height: 33px; padding: 0.38rem 0.68rem; border: 1px solid rgba(179, 210, 180, 0.24); border-radius: 99px; background: rgba(40, 80, 57, 0.42); color: #c5d1c6; font: inherit; font-size: 0.7rem; font-weight: 500; }
+.catalog-page__filters button:hover { border-color: rgba(193, 218, 193, 0.52); color: #f0f6ee; }
+.catalog-page__filters button.active { border-color: rgba(202, 219, 186, 0.6); background: #294b37; color: #fffdf3; box-shadow: inset 0 1px rgba(255,255,255,.09); }
+.catalog-page__filters button span { display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px; background: rgba(216, 232, 215, 0.13); font-size: 0.62rem; }
+
+.catalog-page__grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0.7rem; margin-bottom: 3rem; }
+.catalog-page .catalog-category-card { border-color: rgba(159, 191, 162, 0.31); border-radius: 10px; background: linear-gradient(145deg, #123b29, #092a1c); box-shadow: none; }
+.catalog-page .catalog-category-card:hover { transform: translateY(-2px); border-color: rgba(191, 212, 177, 0.55); box-shadow: 0 12px 30px rgba(0, 0, 0, .18); }
+.catalog-page .catalog-category-card__visual { height: 166px; background: #0a2b1d; }
+.catalog-page .catalog-category-card--cumplimiento .catalog-category-card__visual,
+.catalog-page .catalog-category-card--plantillas .catalog-category-card__visual { height: 145px; }
+.catalog-page .catalog-category-card__body { padding: 0.95rem 1rem 1.05rem; }
+.catalog-page .catalog-category-card__body h2 { font-size: 1.12rem; }
+.catalog-page .catalog-category-card__body > p { min-height: 0; margin-bottom: 0.72rem; }
+.catalog-page .catalog-category-card__body li > svg { width: 11px; height: 11px; margin-top: 0.22rem; color: #d4bd7a; }
+.catalog-page .catalog-category-card__body li a { font-size: 0.71rem; }
+.catalog-page .catalog-category-card__body li small { font-size: 0.62rem; }
+.catalog-page .catalog-category-card__body li em { font-size: 0.57rem; }
+.catalog-page .catalog-category-card__link { padding-top: 0.85rem; }
+
+.catalog-page__cta { display: grid; place-items: center; gap: 0.5rem; max-width: 500px; margin: 0 auto; padding: 1.5rem 0 0.8rem; text-align: center; }
+.catalog-page__cta h2 { margin: 0; color: #f1f3e8; font-family: var(--font-title); font-size: 1.2rem; }
+.catalog-page__cta p { color: #c0cdc0; font-size: 0.8rem; line-height: 1.5; }
+.catalog-page__cta .btn { min-height: 33px; margin-top: 0.15rem; border: 0; border-radius: 99px; background: #358853; color: #f5fff5; font-size: 0.72rem; box-shadow: none; }
+.catalog-page__cta .btn:hover { background: #449d62; }
+.catalog-page__result { margin: -.2rem 0 .7rem; color: #aec2b0; font-size: .72rem; }
+.catalog-page__empty { grid-column: 1 / -1; padding: 4rem 0; color: #c0cdc0; text-align: center; }
+.catalog-page__empty a { color: #9cce9f; }
+
+@media (max-width: 640px) {
+  .catalog-page__content { width: min(100% - 1.25rem, 1120px); padding-top: 1.5rem; }
+  .catalog-page__grid { grid-template-columns: 1fr; }
+  .catalog-page__hero h1 { font-size: 2rem; }
+  .catalog-page .catalog-category-card__visual,
+  .catalog-page .catalog-category-card--cumplimiento .catalog-category-card__visual,
+  .catalog-page .catalog-category-card--plantillas .catalog-category-card__visual { height: 150px; }
 }
 

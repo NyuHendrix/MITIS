@@ -30,11 +30,11 @@ describe('Agentes API', () => {
   beforeEach(() => db.query.mockReset());
 
   test('ejecuta el alcance contable y registra la acción sin llamar proveedores externos', async () => {
-    db.query.mockImplementation(async (sql) => (
-      sql.includes('SELECT id_agente')
-        ? { rows: [{ id_agente: 9 }] }
-        : { rows: [] }
-    ));
+    db.query.mockImplementation(async (sql) => {
+      if (sql.includes('SELECT estado_suscripcion')) return { rows: [{ estado_suscripcion: 'active' }] };
+      if (sql.includes('SELECT id_agente')) return { rows: [{ id_agente: 9 }] };
+      return { rows: [] };
+    });
 
     const response = await request(app)
       .post('/api/v1/agentes/ejecutar')
@@ -50,9 +50,9 @@ describe('Agentes API', () => {
     expect(response.body.tareas_no_disponibles).toContain(
       'Cálculo/liquidación de impuestos, declaraciones, firma o presentación ante Hacienda.'
     );
-    expect(db.query).toHaveBeenCalledTimes(2);
-    expect(db.query.mock.calls[1][0]).toContain('INSERT INTO bitacora_agente');
-    expect(db.query.mock.calls[1][1]).toEqual([
+    expect(db.query).toHaveBeenCalledTimes(3);
+    expect(db.query.mock.calls[2][0]).toContain('INSERT INTO bitacora_agente');
+    expect(db.query.mock.calls[2][1]).toEqual([
       organizacionId,
       9,
       usuarioId,
@@ -64,9 +64,11 @@ describe('Agentes API', () => {
   });
 
   test('lista solo los agentes activos y traduce códigos heredados de la base al contrato API', async () => {
-    db.query.mockResolvedValue({
-      rows: [{ codigo: 'analista_margen' }, { codigo: 'narrador_reportes' }],
-    });
+    db.query.mockImplementation(async (sql) => (
+      sql.includes('SELECT estado_suscripcion')
+        ? { rows: [{ estado_suscripcion: 'active' }] }
+        : { rows: [{ codigo: 'analista_margen' }, { codigo: 'narrador_reportes' }] }
+    ));
 
     const response = await request(app)
       .get('/api/v1/agentes')
@@ -80,11 +82,11 @@ describe('Agentes API', () => {
   });
 
   test('usa el código registrado en la base para ejecutar el agente de márgenes', async () => {
-    db.query.mockImplementation(async (sql) => (
-      sql.includes('SELECT id_agente')
-        ? { rows: [{ id_agente: 9 }] }
-        : { rows: [] }
-    ));
+    db.query.mockImplementation(async (sql) => {
+      if (sql.includes('SELECT estado_suscripcion')) return { rows: [{ estado_suscripcion: 'active' }] };
+      if (sql.includes('SELECT id_agente')) return { rows: [{ id_agente: 9 }] };
+      return { rows: [] };
+    });
 
     const response = await request(app)
       .post('/api/v1/agentes/ejecutar')
@@ -96,15 +98,40 @@ describe('Agentes API', () => {
       });
 
     expect(response.status).toBe(200);
-    expect(db.query.mock.calls[0][1]).toEqual(['analista_margen']);
+    expect(db.query.mock.calls[1][1]).toEqual(['analista_margen']);
+  });
+
+  test('expone las capacidades de IA configuradas sin consultar la base de agentes', async () => {
+    db.query.mockResolvedValue({ rows: [{ estado_suscripcion: 'active' }] });
+    const response = await request(app)
+      .get('/api/v1/agentes/modelos')
+      .set('Authorization', `Bearer ${token('admin')}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.proveedor).toMatchObject({
+      proveedor: expect.any(String),
+      configurado: expect.any(Boolean),
+      modeloChat: expect.anything(),
+    });
+    expect(response.body.capacidades).toEqual({
+      chat: expect.any(Boolean),
+      vision: expect.any(Boolean),
+      imagen: expect.any(Boolean),
+    });
+    expect(response.body.modelos_locales.map((modelo) => modelo.nombre)).toEqual(
+      expect.arrayContaining(['local:rag-embeddings-v1', 'local:regresion-lineal-v1'])
+    );
+    expect(response.body.clasificador.categorias_agentes).toContain('mapeo_csv');
+    expect(db.query).toHaveBeenCalledTimes(1);
+    expect(db.query.mock.calls[0][0]).toContain('SELECT estado_suscripcion');
   });
 
   test('rechaza roles no autorizados y registra el intento', async () => {
-    db.query.mockImplementation(async (sql) => (
-      sql.includes('SELECT id_agente')
-        ? { rows: [{ id_agente: 9 }] }
-        : { rows: [] }
-    ));
+    db.query.mockImplementation(async (sql) => {
+      if (sql.includes('SELECT estado_suscripcion')) return { rows: [{ estado_suscripcion: 'active' }] };
+      if (sql.includes('SELECT id_agente')) return { rows: [{ id_agente: 9 }] };
+      return { rows: [] };
+    });
 
     const response = await request(app)
       .post('/api/v1/agentes/ejecutar')
@@ -116,6 +143,6 @@ describe('Agentes API', () => {
       });
 
     expect(response.status).toBe(403);
-    expect(db.query.mock.calls[1][1][5]).toBe('rechazado');
+    expect(db.query.mock.calls[2][1][5]).toBe('rechazado');
   });
 });

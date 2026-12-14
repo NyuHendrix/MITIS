@@ -8,4 +8,13 @@ describe('rutas integradoras', () => {
       expect(paths.has(path)).toBe(true);
     });
   });
+
+  test('limita al auditor a vistas de solo lectura', () => {
+    const auditorRoles = (path) => ROUTES.find((route) => route.path === path)?.roles || [];
+
+    expect(auditorRoles('/erp')).not.toContain('auditor');
+    expect(auditorRoles('/agentes/cumplimiento')).not.toContain('auditor');
+    expect(auditorRoles('/bitacoras')).toContain('auditor');
+    expect(auditorRoles('/reportes')).toContain('auditor');
+  });
 });

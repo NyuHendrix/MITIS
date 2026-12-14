@@ -334,7 +334,7 @@ export const FAQ_ITEMS = [
   },
   {
     question: '¿Hay prueba gratuita?',
-    answer: 'Sí. Todos los planes incluyen 14 días de prueba sin tarjeta para que explores con calma.'
+    answer: 'Sí. Todos los planes incluyen 7 días de prueba sin tarjeta para que explores con calma.'
   },
   {
     question: '¿Cómo cancelo mi suscripción?',

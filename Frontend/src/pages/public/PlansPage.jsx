@@ -46,7 +46,7 @@ export default function PlansPage() {
         <section className="land-hero land-hero--small" aria-labelledby="plans-title">
           <span className="land-hero__eyebrow">Planes</span>
           <h1 id="plans-title">Elige tu ritmo</h1>
-          <p>Comienza con 14 días gratis. Cambia o cancela cuando quieras.</p>
+          <p>Comienza con 7 días gratis. Cambia o cancela cuando quieras.</p>
         </section>
 
         <section className="plans-cycle" aria-label="Ciclo de facturación">

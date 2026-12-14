@@ -1,0 +1,56 @@
+const { LIMITES_IA } = require('./constants');
+
+const PROVEEDORES = {
+  kimi: {
+    baseUrl: 'https://api.moonshot.ai/v1',
+    modeloDefault: 'kimi-k3.1-pro',
+    modeloVision: null,
+    modeloImagen: null,
+    variableClave: 'KIMI_API_KEY',
+    alias: ['kimi', 'moonshot', 'moonshotai', 'kimi-moonshotai', 'moonshot-ai'],
+  },
+  groq: {
+    baseUrl: 'https://api.groq.com/openai/v1',
+    modeloDefault: 'openai/gpt-oss-120b',
+    modeloVision: 'meta-llama/llama-4-scout-17b-16e-instruct',
+    modeloImagen: null,
+    variableClave: 'GROQ_API_KEY',
+    alias: ['groq', 'groq-cloud'],
+    limites: LIMITES_IA.GROQ,
+  },
+  openrouter: {
+    baseUrl: 'https://openrouter.ai/api/v1',
+    modeloDefault: 'openrouter/free',
+    modeloVision: 'google/gemini-2.5-flash',
+    modeloImagen: null,
+    variableClave: 'OPENROUTER_API_KEY',
+    alias: ['openrouter'],
+    limites: LIMITES_IA.OPENROUTER,
+  },
+  gemini: {
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    modeloDefault: 'gemini-2.5-flash',
+    modeloVision: 'gemini-2.5-flash',
+    modeloImagen: null,
+    variableClave: 'GEMINI_API_KEY',
+    alias: ['gemini', 'google', 'google-gemini'],
+    limites: LIMITES_IA.GEMINI,
+  },
+};
+
+const ORDEN_PREFERENCIA = ['kimi', 'groq', 'gemini', 'openrouter'];
+
+function normalizarProveedor(valor) {
+  if (!valor) return null;
+  const normalizado = String(valor)
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_]+/g, '-');
+  if (!normalizado) return null;
+  for (const [clave, proveedor] of Object.entries(PROVEEDORES)) {
+    if (clave === normalizado || proveedor.alias.includes(normalizado)) return clave;
+  }
+  return null;
+}
+
+module.exports = { PROVEEDORES, ORDEN_PREFERENCIA, normalizarProveedor };

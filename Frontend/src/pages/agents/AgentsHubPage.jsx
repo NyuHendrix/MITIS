@@ -16,7 +16,10 @@ const DETAILS = {
   asistente_contable: { category: 'Análisis', path: '/agentes/asistente-contable', icon: Calculator }
 };
 const ROLE_LABELS = {
+  admin_maestro: 'Administrador maestro',
   admin: 'Administrador',
+  pyme: 'Cliente',
+  colaborador: 'Colaborador',
   analista: 'Colaborador',
   collaborator: 'Colaborador',
   vendedor: 'Cliente',
@@ -24,9 +27,12 @@ const ROLE_LABELS = {
   auditor: 'Auditor'
 };
 const ROLE_ALIASES = {
-  admin: ['admin'],
-  collaborator: ['analista', 'collaborator'],
+  admin: ['admin', 'admin_maestro'],
+  admin_maestro: ['admin', 'admin_maestro'],
+  collaborator: ['analista', 'collaborator', 'colaborador'],
+  colaborador: ['analista', 'collaborator', 'colaborador'],
   client: ['vendedor', 'client', 'pyme'],
+  pyme: ['vendedor', 'client', 'pyme'],
   auditor: ['auditor']
 };
 const CATEGORIES = ['Todos', 'Análisis', 'Facturas', 'Documentos', 'Fiscal', 'Reportes', 'Asistencia'];
@@ -79,7 +85,7 @@ export default function AgentsHubPage() {
           return (
             <article className="agent-card" key={agent.codigo}>
               <div className="agent-card__icon"><Icon size={21}/></div>
-              <div className="agent-card__badges"><span className="mitis-status">Conectado</span><span>{details.category}</span></div>
+              <div className="agent-card__badges">              <span className="mitis-status">Conectado</span><span>{details.category}</span></div>
               <h2>{agent.nombre}</h2><p>{agent.proposito}</p>
               <div className="agent-card__role"><small>Roles permitidos</small><span>{roles.join(' · ')}</span></div>
               <button type="button" onClick={() => navigate(details.path)}>Abrir agente <ArrowRight size={16}/></button>

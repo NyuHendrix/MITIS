@@ -30,4 +30,38 @@ describe('Breidy agente', () => {
       parametros: { desde: '2026-01-01', hasta: '2026-01-31' },
     });
   });
+
+  test('extrae encabezados CSV para delegar el mapeo', async () => {
+    const resultado = await breidy.ejecutar({
+      accion: 'interpretar',
+      parametros: { pregunta: 'Como mapeo las columnas de un csv: Fecha, Prod, Cant, Total' },
+    });
+
+    expect(resultado.delegacion).toEqual({
+      agente: 'mapeo_csv',
+      accion: 'sugerir',
+      parametros: { encabezados: ['Fecha', 'Prod', 'Cant', 'Total'] },
+    });
+  });
+
+  test('pide encabezados cuando el pedido de mapeo CSV no los incluye', async () => {
+    const resultado = await breidy.ejecutar({
+      accion: 'interpretar',
+      parametros: { pregunta: 'sugiere el mapeo de columnas de mi csv' },
+    });
+
+    expect(resultado.intencion).toBe('encabezados_requeridos');
+    expect(resultado.delegacion).toBeUndefined();
+    expect(resultado.mensaje).toContain('columnas:');
+  });
+
+  test('delega consultas de soporte sin proveedor externo', async () => {
+    const resultado = await breidy.ejecutar({
+      accion: 'interpretar',
+      parametros: { pregunta: 'necesito ayuda con la aplicación' },
+    });
+
+    expect(resultado.delegacion.agente).toBe('asistente_soporte');
+    expect(resultado.delegacion.accion).toBe('responder');
+  });
 });

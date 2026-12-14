@@ -1,125 +1,67 @@
-/**
- * @module src/pages/public/SearchPage
- * @responsibility Búsqueda con query en URL, filtros y estados vacíos/cargando/error.
- */
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Search as SearchIcon } from 'lucide-react';
-import SearchField from '../../components/landing/SearchField.jsx';
-import CatalogCard from '../../components/landing/CatalogCard.jsx';
-import DetailDialog from '../../components/landing/DetailDialog.jsx';
-import LandingHeader from '../../components/landing/LandingHeader.jsx';
-import LandingFooter from '../../components/landing/LandingFooter.jsx';
+/** @module src/pages/public/SearchPage @responsibility Catálogo público MITIS. */
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowRight, Check } from 'lucide-react';
 import { CATEGORIES, searchItems, getCategoryCount } from '../../data/landingData.js';
+import breidyImage from '../../img/landing slide/Breidy.jpeg';
+import marginImage from '../../img/landing slide/margenReal.jpeg';
+import integrationImage from '../../img/screen-6.png';
+import privacyImage from '../../img/landing slide/privacidadDatos.jpeg';
+import templateImage from '../../img/screen-11.png';
+
+const CATEGORY_IMAGES = { agentes: breidyImage, analisis: marginImage, integraciones: integrationImage, cumplimiento: privacyImage, plantillas: templateImage };
 
 export default function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [dialogItem, setDialogItem] = useState(null);
-
-  const query = searchParams.get('q') || '';
   const category = searchParams.get('categoria') || 'todo';
-
-  const [results, setResults] = useState(() => searchItems(query, category));
-
-  useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    setError('');
-    // Simula latencia de backend; reemplazar por fetch real cuando exista endpoint.
-    const timeout = window.setTimeout(() => {
-      try {
-        const found = searchItems(query, category);
-        if (alive) setResults(found);
-      } catch {
-        if (alive) setError('No pudimos completar la búsqueda. Inténtalo de nuevo.');
-      } finally {
-        if (alive) setLoading(false);
-      }
-    }, 300);
-    return () => { alive = false; window.clearTimeout(timeout); };
-  }, [query, category]);
-
-  const handleSearch = (value) => {
-    const next = new URLSearchParams(searchParams);
-    if (value.trim()) next.set('q', value.trim());
-    else next.delete('q');
-    setSearchParams(next, { replace: true });
-  };
+  const query = searchParams.get('q') || '';
+  const results = searchItems(query, category);
+  const categoryCards = CATEGORIES
+    .map((item) => ({ ...item, items: results.filter((result) => result.categorySlug === item.slug) }))
+    .filter((item) => item.items.length > 0);
 
   const selectCategory = (slug) => {
     const next = new URLSearchParams(searchParams);
-    if (slug === 'todo') next.delete('categoria');
-    else next.set('categoria', slug);
-    setSearchParams(next, { replace: true });
-  };
-
-  const clearQuery = () => {
-    const next = new URLSearchParams(searchParams);
-    next.delete('q');
+    if (slug === 'todo') next.delete('categoria'); else next.set('categoria', slug);
     setSearchParams(next, { replace: true });
   };
 
   return (
-    <div className="land-page">
-      <LandingHeader />
-      <main id="main-content" className="land-container">
-        <section className="land-hero land-hero--small" aria-labelledby="search-title">
-          <span className="land-hero__eyebrow">Búsqueda</span>
-          <h1 id="search-title">¿Qué estás buscando?</h1>
-          <SearchField initialValue={query} onSearch={handleSearch} />
+    <div className="catalog-page">
+      <main id="main-content" className="catalog-page__content">
+        <section className="catalog-page__hero" aria-labelledby="catalog-title">
+          <span className="catalog-page__eyebrow">Catálogo</span>
+          <h1 id="catalog-title">Explora los agentes y herramientas MITIS</h1>
+          <p>Descubre cómo organizar, analizar y cumplir con calma.</p>
         </section>
 
-        <section className="explore-filters" aria-label="Filtrar resultados por categoría">
-          <button
-            type="button"
-            className={category === 'todo' ? 'active' : ''}
-            onClick={() => selectCategory('todo')}
-            aria-pressed={category === 'todo'}
-          >
-            Todo <span>{getCategoryCount('todo')}</span>
-          </button>
-          {CATEGORIES.map((cat) => (
-            <button
-              key={cat.slug}
-              type="button"
-              className={category === cat.slug ? 'active' : ''}
-              onClick={() => selectCategory(cat.slug)}
-              aria-pressed={category === cat.slug}
-            >
-              {cat.name} <span>{getCategoryCount(cat.slug)}</span>
-            </button>
-          ))}
+        <section className="catalog-page__filters" aria-label="Filtrar por categoría">
+          <button type="button" className={category === 'todo' ? 'active' : ''} onClick={() => selectCategory('todo')} aria-pressed={category === 'todo'}>Todo <span>{getCategoryCount('todo')}</span></button>
+          {CATEGORIES.map((item) => <button key={item.slug} type="button" className={category === item.slug ? 'active' : ''} onClick={() => selectCategory(item.slug)} aria-pressed={category === item.slug}>{item.name} <span>{getCategoryCount(item.slug)}</span></button>)}
         </section>
 
-        <section className="search-status" aria-live="polite">
-          {loading && <p className="land-loading">Buscando…</p>}
-          {error && <p className="land-error" role="alert">{error}</p>}
-          {!loading && !error && (
-            <p className="search-status__count">
-              {query ? `Resultados para "${query}"` : 'Explora el catálogo'}
-              {category !== 'todo' && ` en ${CATEGORIES.find((c) => c.slug === category)?.name || ''}`}
-              <span> · {results.length} encontrados</span>
-            </p>
-          )}
+        {query && <p className="catalog-page__result">Resultados para “{query}” · {results.length} encontrados</p>}
+        <section className="catalog-page__grid" aria-label="Herramientas del catálogo">
+          {categoryCards.map((item) => <CatalogCategoryCard key={item.slug} category={item} />)}
+          {!categoryCards.length && <div className="catalog-page__empty"><p>No encontramos herramientas para esta búsqueda.</p><Link to="/buscar">Ver todo el catálogo</Link></div>}
         </section>
 
-        <section className="explore-grid" aria-label="Resultados de búsqueda">
-          {!loading && results.length > 0 && results.map((item) => (
-            <CatalogCard key={item.slug} item={item} onInfo={setDialogItem} />
-          ))}
-          {!loading && results.length === 0 && (
-            <div className="land-empty">
-              <SearchIcon size={40} aria-hidden="true" />
-              <p>No encontramos resultados{query && ` para "${query}"`}.</p>
-              {query && <button type="button" className="btn btn--ghost" onClick={clearQuery}>Limpiar búsqueda</button>}
-            </div>
-          )}
+        <section className="catalog-page__cta" aria-labelledby="catalog-cta-title">
+          <h2 id="catalog-cta-title">¿Listo para empezar?</h2>
+          <p>Prueba MITIS 7 días gratis y activa los agentes que tu negocio necesita.</p>
+          <Link to="/planes">Ver planes <ArrowRight size={15} /></Link>
         </section>
       </main>
-      <LandingFooter />
-      <DetailDialog open={Boolean(dialogItem)} item={dialogItem} onClose={() => setDialogItem(null)} />
     </div>
   );
+}
+
+function CatalogCategoryCard({ category }) {
+  return <article className={`catalog-category-card catalog-category-card--${category.slug}`}>
+    <div className="catalog-category-card__visual"><img src={CATEGORY_IMAGES[category.slug] || category.items[0].image} alt="" /><span>{category.items.length} {category.items.length === 1 ? 'herramienta' : 'herramientas'}</span></div>
+    <div className="catalog-category-card__body">
+      <h2>{category.name}</h2><p>{category.description}</p>
+      <ul>{category.items.map((item) => <li key={item.slug}><Check size={13} aria-hidden="true" /><div><Link to={`/detalle/${item.slug}`}>{item.title}</Link><small>{item.description}</small></div><em>{item.duration}</em></li>)}</ul>
+      <Link className="catalog-category-card__link" to={`/buscar?categoria=${category.slug}`}>Ver herramientas <ArrowRight size={15} /></Link>
+    </div>
+  </article>;
 }
