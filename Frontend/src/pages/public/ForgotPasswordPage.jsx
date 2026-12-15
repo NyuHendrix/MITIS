@@ -8,12 +8,20 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   async function submit(event) {
     event.preventDefault();
     setBusy(true);
-    try { await authApi.forgotPassword({ email }); } catch { /* no revelar la existencia de la cuenta */ }
-    finally { setBusy(false); setSent(true); }
+    setError('');
+    try {
+      await authApi.forgotPassword({ email });
+      setSent(true);
+    } catch (caught) {
+      setError(caught.message || 'No pudimos iniciar la solicitud. Inténtalo de nuevo más tarde.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -35,6 +43,7 @@ export default function ForgotPasswordPage() {
             <form onSubmit={submit}>
               <p className="auth-lead">Indica el correo profesional asociado a tu cuenta.</p>
               <label><span>Correo profesional</span><div className="auth-field-control"><Mail size={17} /><input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ana@cafecentral.cr" /></div></label>
+              {error && <div className="auth-alert" role="alert">{error}</div>}
               <button className="auth-primary" type="submit" disabled={busy}>{busy ? 'Preparando enlace…' : 'Enviar enlace de recuperación'} <ArrowRight size={18} /></button>
             </form>
           ) : (

@@ -57,7 +57,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const handleUnauthorized = useCallback((error) => {
-    if (String(error?.config?.url || '').includes('/auth/me')) return;
+    const requestUrl = String(error?.config?.url || '');
+    if (requestUrl.includes('/auth/me') || requestUrl.includes('/auth/logout')) return;
     refreshSession().catch((syncError) => {
       console.error('No se pudo confirmar la sesión después de una respuesta 401.', syncError);
     });
@@ -98,6 +99,19 @@ export function AuthProvider({ children }) {
     return currentUser;
   }, []);
 
+  const register = useCallback(async (payload) => {
+    const body = getResponseBody(await authApi.register(payload));
+    const currentUser = getResponseUser(body);
+    if (!currentUser.id) {
+      throw new Error('El backend no devolvió la cuenta creada.');
+    }
+    sessionGeneration.current += 1;
+    session.setUser(currentUser);
+    setUser(currentUser);
+    announceAuthSessionChange();
+    return currentUser;
+  }, []);
+
   const logout = useCallback(async () => {
     await authApi.logout();
     sessionGeneration.current += 1;
@@ -107,9 +121,9 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(() => ({
-    user, role: user?.role, booting, login, logout,
+    user, role: user?.role, booting, login, register, logout,
     isAuthenticated: Boolean(user)
-  }), [user, booting, login, logout]);
+  }), [user, booting, login, register, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

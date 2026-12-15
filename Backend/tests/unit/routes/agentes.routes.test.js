@@ -145,4 +145,70 @@ describe('Agentes API', () => {
     expect(response.status).toBe(403);
     expect(db.query.mock.calls[2][1][5]).toBe('rechazado');
   });
+
+  test('lista las ejecuciones de la organización con filtros y límite validados', async () => {
+    db.query.mockImplementation(async (sql) => {
+      if (sql.includes('SELECT estado_suscripcion')) return { rows: [{ estado_suscripcion: 'active' }] };
+      if (sql.includes('FROM bitacora_agente')) {
+        return { rows: [{ id: 'e1', agente: 'breidy', resultado: 'correcto' }] };
+      }
+      return { rows: [] };
+    });
+
+    const response = await request(app)
+      .get('/api/v1/agentes/ejecuciones?agente=breidy&resultado=correcto&limit=10')
+      .set('Authorization', `Bearer ${token('admin')}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([{ id: 'e1', agente: 'breidy', resultado: 'correcto' }]);
+    const [sql, params] = db.query.mock.calls[1];
+    expect(sql).toContain('FROM bitacora_agente');
+    expect(sql).toContain('a.codigo = ANY($2::text[])');
+    expect(sql).toContain('b.resultado = $3');
+    expect(sql).toContain('LIMIT $4');
+    expect(params).toEqual([organizacionId, ['breidy'], 'correcto', 10]);
+  });
+
+  test('lista las ejecuciones de un agente usando su código heredado de la base', async () => {
+    db.query.mockImplementation(async (sql) => {
+      if (sql.includes('SELECT estado_suscripcion')) return { rows: [{ estado_suscripcion: 'active' }] };
+      if (sql.includes('FROM bitacora_agente')) return { rows: [] };
+      return { rows: [] };
+    });
+
+    const response = await request(app)
+      .get('/api/v1/agentes/analista_margenes/ejecuciones')
+      .set('Authorization', `Bearer ${token('admin')}`);
+
+    expect(response.status).toBe(200);
+    const [sql, params] = db.query.mock.calls[1];
+    expect(sql).toContain('FROM bitacora_agente');
+    expect(params).toEqual([organizacionId, ['analista_margen'], 25]);
+  });
+
+  test('rechaza el historial de agentes no autorizados o inexistentes', async () => {
+    db.query.mockResolvedValue({ rows: [{ estado_suscripcion: 'active' }] });
+
+    const noAutorizado = await request(app)
+      .get('/api/v1/agentes/analista_margenes/ejecuciones')
+      .set('Authorization', `Bearer ${token('auditor')}`);
+    expect(noAutorizado.status).toBe(403);
+
+    const inexistente = await request(app)
+      .get('/api/v1/agentes/desconocido/ejecuciones')
+      .set('Authorization', `Bearer ${token('admin')}`);
+    expect(inexistente.status).toBe(404);
+    expect(db.query).toHaveBeenCalledTimes(2);
+  });
+
+  test('rechaza el listado global de ejecuciones para roles sin permiso', async () => {
+    db.query.mockResolvedValue({ rows: [{ estado_suscripcion: 'active' }] });
+
+    const response = await request(app)
+      .get('/api/v1/agentes/ejecuciones')
+      .set('Authorization', `Bearer ${token('vendedor')}`);
+
+    expect(response.status).toBe(403);
+    expect(db.query).toHaveBeenCalledTimes(1);
+  });
 });

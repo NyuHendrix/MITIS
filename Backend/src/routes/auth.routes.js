@@ -7,6 +7,7 @@ const env = require('../config/env');
 const validate = require('../middlewares/validate');
 const verifyJWT = require('../middlewares/verifyJWT');
 const { comparePassword, DUMMY_PASSWORD_HASH, hashPassword } = require('../utils/passwordHash');
+const passwordResetEmail = require('../services/auth/passwordResetEmail.service');
 
 const router = express.Router();
 
@@ -86,6 +87,20 @@ const googleRegisterSchema = Joi.object({
   privacyAccepted: Joi.boolean().valid(true).required(),
   aiRecommendations: Joi.boolean().default(false),
   monthlyReport: Joi.boolean().default(false),
+});
+
+const forgotPasswordSchema = Joi.object({
+  email: Joi.string().email({ tlds: { allow: false } }).trim().lowercase().required(),
+});
+
+const resetPasswordSchema = Joi.object({
+  token: Joi.string().hex().length(64).required(),
+  password: Joi.string().min(8).max(128).custom((value, helpers) => {
+    if (!/[0-9!@#$]/.test(value) || /(123|abc|qwerty)/i.test(value)) {
+      return helpers.error('any.invalid');
+    }
+    return value;
+  }).messages({ 'any.invalid': 'La contraseña no cumple las reglas de seguridad.' }).required(),
 });
 
 function authError(status, code, message) {
@@ -238,7 +253,7 @@ router.post('/register', validate(registerSchema), async (req, res) => {
       aiRecommendations,
       monthlyReport,
     });
-    return res.status(201).json({ ok: true, user: publicUser(user) });
+    return res.status(201).json({ ok: true, ...await issueSession(user, req, res) });
   } catch (error) {
     const conflict = registrationConflict(error);
     if (conflict) return res.status(409).json({ mensaje: conflict });
@@ -322,6 +337,127 @@ router.post('/oauth/google/register', validate(googleRegisterSchema), async (req
       return res.status(error.status).json({ code: error.code, mensaje: error.message });
     }
     return next(error);
+  }
+});
+
+router.post('/forgot-password', validate(forgotPasswordSchema), async (req, res) => {
+  if (!passwordResetEmail.isConfigured()) {
+    return res.status(503).json({
+      mensaje: 'El servicio de correo de recuperación no está disponible en este momento.',
+    });
+  }
+
+  const client = await db.getClient();
+  let token;
+  let email;
+
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      'SELECT id, email FROM public.usuarios WHERE LOWER(email) = $1 AND activo = true LIMIT 1',
+      [req.body.email]
+    );
+
+    if (!rows[0]) {
+      await client.query('COMMIT');
+      return res.json({
+        ok: true,
+        mensaje: 'Si existe una cuenta asociada, recibirás un enlace para cambiar la contraseña.',
+      });
+    }
+
+    token = crypto.randomBytes(32).toString('hex');
+    email = rows[0].email;
+
+    await client.query(
+      `UPDATE public.password_reset_tokens
+       SET usado_en = now()
+       WHERE usuario_id = $1 AND usado_en IS NULL`,
+      [rows[0].id]
+    );
+    await client.query(
+      `INSERT INTO public.password_reset_tokens (usuario_id, token_hash, expira_en)
+       VALUES ($1, $2, now() + interval '30 minutes')`,
+      [rows[0].id, crypto.createHash('sha256').update(token).digest('hex')]
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  const resetUrl = `${env.frontendUrl.replace(/\/+$/, '')}/nueva-contrasena?token=${encodeURIComponent(token)}`;
+  try {
+    await passwordResetEmail.sendPasswordResetEmail({ to: email, resetUrl });
+  } catch (error) {
+    console.error('No se pudo enviar un correo de recuperación de contraseña.', {
+      code: error.code || 'PASSWORD_RESET_EMAIL_FAILED',
+    });
+  }
+
+  return res.json({
+    ok: true,
+    mensaje: 'Si existe una cuenta asociada, recibirás un enlace para cambiar la contraseña.',
+  });
+});
+
+router.post('/reset-password', validate(resetPasswordSchema), async (req, res) => {
+  const tokenHash = crypto.createHash('sha256').update(req.body.token).digest('hex');
+  const client = await db.getClient();
+
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT id, usuario_id
+       FROM public.password_reset_tokens
+       WHERE token_hash = $1 AND usado_en IS NULL AND expira_en > now()
+       FOR UPDATE`,
+      [tokenHash]
+    );
+
+    if (!rows[0]) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        mensaje: 'El enlace no es válido o ya venció. Solicita uno nuevo.',
+      });
+    }
+
+    const passwordHash = await hashPassword(req.body.password);
+    const updatedUser = await client.query(
+      `UPDATE public.usuarios
+       SET password_hash = $1, actualizado_en = now()
+       WHERE id = $2 AND activo = true
+       RETURNING id`,
+      [passwordHash, rows[0].usuario_id]
+    );
+
+    if (!updatedUser.rows[0]) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        mensaje: 'El enlace no es válido o ya venció. Solicita uno nuevo.',
+      });
+    }
+
+    await client.query(
+      `UPDATE public.password_reset_tokens
+       SET usado_en = now()
+       WHERE usuario_id = $1 AND usado_en IS NULL`,
+      [rows[0].usuario_id]
+    );
+    await client.query(
+      'UPDATE public.sesiones_activas SET activa = false WHERE usuario_id = $1 AND activa = true',
+      [rows[0].usuario_id]
+    );
+    await client.query('COMMIT');
+
+    return res.json({ ok: true });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
   }
 });
 

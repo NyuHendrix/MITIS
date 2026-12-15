@@ -12,6 +12,7 @@ export default function ResetPasswordPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const token = params.get('token');
 
   const rules = [
     password.length >= 8,
@@ -23,12 +24,13 @@ export default function ResetPasswordPage() {
   async function submit(event) {
     event.preventDefault();
     setError('');
+    if (!token) return setError('El enlace no es válido o ya venció. Solicita uno nuevo.');
     if (strength < 3) return setError('Usa una contraseña que cumpla las tres reglas de seguridad.');
     if (password !== confirmation) return setError('Las contraseñas deben coincidir.');
     setBusy(true);
     try {
-      await authApi.resetPassword({ token: params.get('token'), password });
-      navigate('/contrasena-actualizada', { replace: true, state: { email: 'ana@cafecentral.cr', organization: 'Café Central S.A.' } });
+      await authApi.resetPassword({ token, password });
+      navigate('/contrasena-actualizada', { replace: true });
     } catch (caught) {
       setError(caught.message || 'No pudimos actualizar la contraseña.');
     } finally {

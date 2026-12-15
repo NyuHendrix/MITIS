@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ArrowUp, LoaderCircle, Sparkles } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowUp, History, LoaderCircle, Sparkles } from 'lucide-react';
 import { agentsApi } from '../../api/agents.api.js';
 import { currentMonthRange } from '../../utils/agentDateRange.js';
 import AgentRunResult from '../agents/AgentRunResult.jsx';
@@ -31,7 +32,7 @@ export default function BreidyPage() {
 
   return (
     <div className="agent-page">
-      <div className="mitis-page-head"><div><p>Orquestador con datos verificables</p><h1>Chat con Breidy</h1></div><button type="button" className={evidence?'mitis-button primary':'mitis-button secondary'} onClick={()=>setEvidence(!evidence)}>Modo Evidencia</button></div>
+      <div className="mitis-page-head"><div><p>Orquestador con datos verificables</p><h1>Chat con Breidy</h1></div><div className="agent-filter-row"><Link className="mitis-button secondary" to="/breidy/historial"><History size={15}/>Historial</Link><button type="button" className={evidence?'mitis-button primary':'mitis-button secondary'} onClick={()=>setEvidence(!evidence)}>Modo Evidencia</button></div></div>
       <section className="breidy-chat-layout">
         <aside className="breidy-chat-aside">
           <img src="/src/img/chatBot.jpeg" alt="Breidy"/>

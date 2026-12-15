@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, Moon, Search, Sun } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { NAV_BY_ROLE } from '../../config/navigation.js';
@@ -69,6 +69,12 @@ export default function Topbar() {
   return (
     <>
       <header className="mitis-topbar">
+        {user?.role === ROLES.PYME && (
+          <Link className="mitis-topbar__pyme-brand" to="/panel/cliente" aria-label="MITIS, inicio">
+            <img src="/src/img/MITIS-Logo.jpeg" alt="" />
+            <strong>MITIS</strong>
+          </Link>
+        )}
         {user?.role === ROLES.ADMIN ? (
           <ElectricBorder
             className="mitis-topbar__electric"

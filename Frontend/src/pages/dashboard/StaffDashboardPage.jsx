@@ -1,19 +1,18 @@
-import { Upload } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Bot, FileClock, FileUp, History, Landmark } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext.jsx';
 
+const shortcuts = [
+  ['Registrar información', 'Cargar', 'CSV, XML o comprobantes', '/ventas/cargar', FileUp],
+  ['Seguimiento', 'Historial', 'Revisa cargas y su estado', '/ventas/historial', History],
+  ['Preparar archivo', 'Mapear', 'Relaciona columnas antes de importar', '/agentes/mapa-csv', FileClock],
+  ['Consultar fuentes', 'Integraciones', 'Hacienda y tipo de cambio', '/integraciones', Landmark]
+];
 export default function StaffDashboardPage() {
-  return (
-    <div>
-      <div className="mitis-page-head"><div><p>Buen día, equipo</p><h1>Buen día, Sofía</h1></div></div>
-      <section className="mitis-kpi-grid">
-        {[['Ventas cargadas','₡450.000,00','Hoy'],['Comprobantes','284','Listos'],['Archivos pendientes','3','En curso…'],['Última carga','08:42','Completado']].map(([l,v,d]) => <article className="mitis-kpi" key={l}><div className="mitis-kpi__head"><span>{l}</span></div><strong>{v}</strong><small>{d}</small></article>)}
-      </section>
-      <section className="mitis-grid-2">
-        <article className="mitis-card"><h2>Carga de datos</h2><p className="mitis-card__sub">CSV o comprobantes electrónicos</p><button className="mitis-upload" type="button"><span><Upload size={28}/><strong>Arrastra tu archivo aquí</strong><span>CSV, XML o PDF · máximo 25 MB</span></span></button></article>
-        <article className="mitis-card"><h2>Últimas cargas</h2><p className="mitis-card__sub">Historial reciente</p>
-          <table className="mitis-table"><thead><tr><th>Archivo</th><th>Estado</th><th>Hora</th></tr></thead><tbody>{[['ventas-nov.csv','Completado','08:42'],['facturas-3011.xml','Completado','08:36'],['sinpe-semana.csv','En curso…','08:21']].map(([a,s,h]) => <tr key={a}><td>{a}</td><td><span className="mitis-status">{s}</span></td><td>{h}</td></tr>)}</tbody></table>
-          <div style={{marginTop:14,padding:12,border:'1px solid var(--dash-border)',borderRadius:12}}><strong style={{fontSize:12}}>Tipo de cambio BCCR</strong><p style={{marginTop:4}}>Compra ₡512,40 · Venta ₡519,85</p></div>
-        </article>
-      </section>
-    </div>
-  );
+  const { user } = useAuth(); const name = user?.fullName?.split(' ')[0] || 'equipo';
+  return <div className="role-dashboard">
+    <header className="mitis-page-head"><div><p>Espacio de trabajo</p><h1>Hola, {name}</h1><p className="mitis-card__sub">Registra, valida y da seguimiento a la información del negocio.</p></div><Link className="mitis-button primary" to="/ventas/cargar"><FileUp size={15} />Nueva carga</Link></header>
+    <section className="mitis-kpi-grid" aria-label="Accesos de trabajo">{shortcuts.map(([label, title, description, to, Icon]) => <Link className="mitis-kpi mitis-kpi-link" to={to} key={title}><div className="mitis-kpi__head"><span>{label}</span><Icon size={16} /></div><strong>{title}</strong><small>{description}</small></Link>)}</section>
+    <section className="mitis-grid-2"><article className="mitis-card"><h2>Flujo de trabajo</h2><p className="mitis-card__sub">Un orden simple para que los datos lleguen listos para el análisis.</p><div className="mitis-flow"><span className="mitis-flow__icon">1</span><div><strong>Prepara el archivo</strong><small>Revisa columnas y formato antes de cargar.</small></div><Link to="/agentes/mapa-csv"><ArrowRight size={15} /></Link></div><div className="mitis-flow"><span className="mitis-flow__icon">2</span><div><strong>Importa y valida</strong><small>Corrige registros que no superen la validación.</small></div><Link to="/ventas/cargar"><ArrowRight size={15} /></Link></div><div className="mitis-flow"><span className="mitis-flow__icon">3</span><div><strong>Confirma el resultado</strong><small>Consulta el historial al finalizar la carga.</small></div><Link to="/ventas/historial"><ArrowRight size={15} /></Link></div></article><article className="mitis-card"><h2>¿Necesitas apoyo?</h2><p className="mitis-card__sub">Breidy puede ayudarte a entender un dato o a encontrar el siguiente paso.</p><div className="mitis-breidy-recommend"><img src="/src/img/chatBot.jpeg" alt="Ilustración de Breidy" /><div><strong>Asistente Breidy</strong><p>Consulta sobre ventas, documentos o herramientas disponibles.</p><Link className="mitis-button secondary" to="/breidy"><Bot size={15} />Abrir Breidy</Link></div></div></article></section>
+  </div>;
 }

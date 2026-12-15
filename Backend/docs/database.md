@@ -402,10 +402,18 @@ ya existen.
   autenticacion, la gestion de cuenta y las rutas de pago. No hay cobro
   automatico ni suscripciones recurrentes Stripe/PayPal implementadas aun.
   Las organizaciones preexistentes se mantienen activas al aplicar la migracion.
-- El primer `admin_maestro` se habilita manualmente por un operador confiable,
-  despues de registrar la cuenta. Sustituye el UUID de ejemplo por el UUID
-  interno de `public.usuarios.id`; no uses correos ni guardes ese UUID en el
-  codigo de la aplicacion:
+- Para este despliegue, la migracion
+  [`20261214182331_promote_master_admin_account.sql`](../supabase/migrations/20261214182331_promote_master_admin_account.sql)
+  promueve la cuenta supervisora ya registrada, actualiza sus sesiones activas
+  y crea o sincroniza `profiles` cuando existe un vinculo con Supabase Auth. La
+  migracion falla si no encuentra exactamente una cuenta activa, por lo que
+  debe aplicarse despues de registrar esa cuenta y solo en entornos que la
+  contengan. El correo se usa unicamente para resolver la cuenta durante la
+  migracion; no se agrega como una cuenta hardcodeada en la aplicacion.
+- Para otros despliegues, un operador confiable puede habilitar al primer
+  `admin_maestro` despues de registrar la cuenta. Sustituye el UUID de ejemplo
+  por el UUID interno de `public.usuarios.id`; no guardes ese UUID en el codigo
+  de la aplicacion:
 
   ```sql
   UPDATE public.usuarios
@@ -465,10 +473,10 @@ que aparece en la URL del proyecto en Supabase Dashboard; no escribas los signos
 En CLI v3, `--remote` es necesario para un destino alojado. La confirmacion
 remota aplica solo las migraciones; no ejecuta `supabase/seed.sql`.
 
-El registro web con correo y contrasena depende de
-`20261211103000_add_role_profiles_rbac.sql`, que crea la empresa, el perfil y el
-usuario MITIS desde los metadatos de Supabase Auth. La migracion
-`20261214161506_fix_auth_user_conflict_target.sql` corrige el objetivo `ON CONFLICT`
-del trigger para que coincida con el indice unico parcial de
-`usuarios.auth_user_id`. Si Auth muestra `Database error saving new user`, revisa
-si ambas migraciones estan aplicadas y consulta los logs de Auth y PostgreSQL.
+El registro web con correo y contrasena lo gestiona `POST /api/v1/auth/register`
+en el backend: crea el usuario MITIS y su organizacion en una transaccion,
+almacena el hash de la contrasena y emite la sesion HttpOnly usada por el login.
+No requiere una cuenta de Google ni una sesion de Supabase Auth. El trigger de
+`20261211103000_add_role_profiles_rbac.sql` y su correccion
+`20261214161506_fix_auth_user_conflict_target.sql` se mantienen para cuentas
+creadas directamente en Supabase Auth; no son el flujo de registro de la web.

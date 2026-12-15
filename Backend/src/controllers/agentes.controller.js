@@ -153,6 +153,90 @@ async function ejecutar({ codigo, accion, parametros, usuario, profundidad = 0 }
   return { ...resultado, ia };
 }
 
+async function consultarEjecuciones({ organizacionId, codigos, resultado, limit }) {
+  const condiciones = ['b.organizacion_id = $1'];
+  const params = [organizacionId];
+  if (codigos?.length) {
+    params.push(codigos);
+    condiciones.push(`a.codigo = ANY($${params.length}::text[])`);
+  }
+  if (resultado) {
+    params.push(resultado);
+    condiciones.push(`b.resultado = $${params.length}`);
+  }
+  params.push(limit);
+  const { rows } = await db.query(
+    `SELECT b.id,
+            a.codigo AS agente,
+            a.nombre AS agente_nombre,
+            b.entrada_resumen,
+            b.salida_resumen,
+            b.resultado,
+            b.duracion_ms,
+            b.fecha
+     FROM bitacora_agente AS b
+     JOIN agentes AS a ON a.id_agente = b.id_agente
+     WHERE ${condiciones.join(' AND ')}
+     ORDER BY b.fecha DESC
+     LIMIT $${params.length}`,
+    params
+  );
+  return rows;
+}
+
+function resolverAgente(codigo) {
+  if (agentes[codigo]) return { codigo, definicion: agentes[codigo] };
+  const heredado = Object.entries(agentes).find(([, definicion]) => definicion.codigoDb === codigo);
+  if (!heredado) return null;
+  return { codigo: heredado[0], definicion: heredado[1] };
+}
+
+function leerFiltrosEjecucion(query = {}) {
+  const limite = Number.parseInt(query.limit, 10);
+  return {
+    resultado: query.resultado,
+    limit: Number.isInteger(limite) ? Math.min(Math.max(limite, 1), 100) : 25,
+  };
+}
+
+async function listarEjecuciones(req, res, next) {
+  try {
+    let codigos = null;
+    if (req.query.agente) {
+      const encontrado = resolverAgente(req.query.agente);
+      if (!encontrado) throw crearError('Agente no encontrado.', 404);
+      codigos = [encontrado.definicion.codigoDb || encontrado.codigo];
+    }
+    const rows = await consultarEjecuciones({
+      organizacionId: req.usuario.organizacion_id,
+      codigos,
+      ...leerFiltrosEjecucion(req.query),
+    });
+    return res.json(rows);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function listarEjecucionesAgente(req, res, next) {
+  try {
+    const encontrado = resolverAgente(req.params.codigo);
+    if (!encontrado) throw crearError('Agente no encontrado.', 404);
+    const effectiveRole = AGENT_ROLE_ALIASES[req.usuario.rol] || req.usuario.rol;
+    if (!encontrado.definicion.roles.includes(effectiveRole)) {
+      throw crearError('Su rol no tiene permiso para consultar este agente.', 403);
+    }
+    const rows = await consultarEjecuciones({
+      organizacionId: req.usuario.organizacion_id,
+      codigos: [encontrado.definicion.codigoDb || encontrado.codigo],
+      ...leerFiltrosEjecucion(req.query),
+    });
+    return res.json(rows);
+  } catch (error) {
+    return next(error);
+  }
+}
+
 async function listar(req, res, next) {
   try {
     const entradas = Object.entries(agentes);
@@ -215,4 +299,4 @@ async function modelos(req, res, next) {
   }
 }
 
-module.exports = { listar, ejecutarAgente, modelos };
+module.exports = { listar, ejecutarAgente, modelos, listarEjecuciones, listarEjecucionesAgente };

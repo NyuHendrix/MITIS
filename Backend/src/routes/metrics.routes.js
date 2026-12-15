@@ -4,7 +4,7 @@ const verifyJWT = require('../middlewares/verifyJWT');
 const rbac = require('../middlewares/rbac');
 
 const router = express.Router();
-const readRoles = ['admin', 'analista', 'vendedor', 'auditor'];
+const readRoles = ['admin', 'analista', 'vendedor', 'pyme', 'auditor'];
 
 router.get('/summary', verifyJWT, rbac(...readRoles), async (req, res) => {
   const [summaryResult, topProductResult] = await Promise.all([

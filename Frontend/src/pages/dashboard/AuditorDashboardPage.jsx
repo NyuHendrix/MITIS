@@ -1,20 +1,7 @@
-import { Download, Eye, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, FileText, Network, ShieldCheck, Sparkles } from 'lucide-react';
 
+const areas = [['Bitácoras', 'Eventos', 'Acciones y evidencia registrada', '/auditoria/bitacoras', ShieldCheck], ['Agentes', 'Ejecuciones', 'Resultados de agentes MITIS', '/auditoria/ejecuciones', Sparkles], ['Integraciones', 'Conexiones', 'Intercambios con fuentes externas', '/auditoria/integraciones', Network], ['Expedientes', 'Reportes', 'Documentos listos para consultar', '/reportes', FileText]];
 export default function AuditorDashboardPage() {
-  return (
-    <div>
-      <div className="mitis-page-head"><div><p>Solo lectura · Hacienda</p><h1>Auditoría fiscal y contable</h1></div><button className="mitis-button primary"><Download size={15}/>Descargar expediente</button></div>
-      <section className="mitis-kpi-grid">
-        {[['Expedientes','24','Actualizado'],['Eventos trazables','1.284','Completado'],['Alertas','2','En curso…'],['Integridad','100 %','Verificada']].map(([l,v,d]) => <article className="mitis-kpi" key={l}><div className="mitis-kpi__head"><span>{l}</span></div><strong>{v}</strong><small>{d}</small></article>)}
-      </section>
-      <section className="mitis-grid-2">
-        <article className="mitis-card"><h2>Trazabilidad fiscal</h2><p className="mitis-card__sub">Línea de eventos del periodo</p>
-          {[['08:42','Factura 3-101-884932','Aceptada por Hacienda'],['08:36','Documento 001000010300000884','Firma validada'],['08:21','Carga ventas-nov.csv','128 archivos procesados'],['Ayer','Tipo de cambio BCCR','Compra ₡512,40']].map(([time,title,text]) => <div className="mitis-flow" key={time}><span className="mitis-flow__icon"><ShieldCheck size={16}/></span><div><strong>{title}</strong><small>{time} · {text}</small></div><button aria-label={`Ver ${title}`}><Eye size={14}/></button></div>)}
-        </article>
-        <article className="mitis-card"><h2>Reportes descargables</h2><p className="mitis-card__sub">Documentos preparados para Hacienda</p>
-          {['Resumen mensual noviembre','Trazabilidad de comprobantes','Libro de ventas y servicios','Detalle SINPE / Datáfono'].map((name) => <div className="mitis-flow" key={name}><span className="mitis-flow__icon">PDF</span><div><strong>{name}</strong><small>PDF · generado 30 nov 2026</small></div><button aria-label={`Descargar ${name}`}><Download size={14}/></button></div>)}
-        </article>
-      </section>
-    </div>
-  );
+  return <div className="role-dashboard"><header className="mitis-page-head"><div><p>Acceso de solo lectura</p><h1>Centro de evidencia</h1><p className="mitis-card__sub">Consulta trazabilidad, ejecuciones e integraciones sin alterar la operación.</p></div><Link className="mitis-button primary" to="/reportes"><FileText size={15} />Ver reportes</Link></header><section className="mitis-kpi-grid" aria-label="Áreas de auditoría">{areas.map(([label, title, description, to, Icon]) => <Link className="mitis-kpi mitis-kpi-link" to={to} key={title}><div className="mitis-kpi__head"><span>{label}</span><Icon size={16} /></div><strong>{title}</strong><small>{description}</small></Link>)}</section><section className="mitis-grid-2"><article className="mitis-card"><h2>Ruta de revisión</h2><p className="mitis-card__sub">Empieza por el tipo de evidencia que necesitas verificar.</p><div className="mitis-flow"><span className="mitis-flow__icon"><ShieldCheck size={16} /></span><div><strong>Revisar una acción</strong><small>Busca el evento y valida su evidencia en la bitácora.</small></div><Link to="/auditoria/bitacoras"><ArrowRight size={15} /></Link></div><div className="mitis-flow"><span className="mitis-flow__icon"><Sparkles size={16} /></span><div><strong>Verificar una respuesta automatizada</strong><small>Consulta entradas, salida y trazabilidad del agente.</small></div><Link to="/auditoria/ejecuciones"><ArrowRight size={15} /></Link></div></article><aside className="mitis-card"><h2>Garantías del acceso</h2><p className="mitis-card__sub">Tu rol permite inspeccionar evidencia sin modificar datos operativos.</p><div className="mitis-flow"><span className="mitis-flow__icon"><ShieldCheck size={16} /></span><div><strong>Solo lectura</strong><small>Las consultas no cambian registros ni configuraciones.</small></div></div><div className="mitis-flow"><span className="mitis-flow__icon">#</span><div><strong>Trazabilidad</strong><small>Los detalles verificables se consultan desde cada bitácora.</small></div></div></aside></section></div>;
 }

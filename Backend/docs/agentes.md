@@ -82,6 +82,13 @@ válida, rechazada o fallida queda en `bitacora_agente`; la bitácora guarda el
 código de agente y la acción, no el texto completo de la pregunta ni datos de
 factura. Las operaciones de negocio son de solo lectura.
 
+## Historial de ejecuciones
+
+| Método y ruta | Roles | Uso |
+|---|---|---|
+| `GET /api/v1/agentes/ejecuciones` | admin, analista, auditor | Lista las ejecuciones recientes de la organización. Acepta `agente`, `resultado` (`correcto`, `error`, `rechazado`) y `limit` (1–100, por defecto 25). Devuelve `id`, `agente`, `agente_nombre`, `entrada_resumen`, `salida_resumen`, `resultado`, `duracion_ms` y `fecha`. |
+| `GET /api/v1/agentes/:codigo/ejecuciones` | roles del agente | Lista las ejecuciones de un agente por su código del registro (por ejemplo `breidy`). Valida que el rol de la sesión tenga acceso al agente y acepta `resultado` y `limit`. |
+
 ## Alcance del asistente contable
 
 El asistente prepara un **borrador**, no ejerce como contador público autorizado

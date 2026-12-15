@@ -10,6 +10,7 @@ import MobileNav from '../components/layout/MobileNav.jsx';
 import SessionExpiryModal from '../components/feedback/SessionExpiryModal.jsx';
 import useSessionTimeout from '../hooks/useSessionTimeout.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { ROLES } from '../utils/roles.js';
 
 export default function DashboardLayout({ children }) {
   const sessionTimeout = useSessionTimeout();
@@ -18,7 +19,7 @@ export default function DashboardLayout({ children }) {
     || (user?.subscriptionStatus === 'trial' && user?.trialEndsAt && new Date(user.trialEndsAt) <= new Date());
 
   return (
-    <div className="mitis-dash">
+    <div className={`mitis-dash${user?.role === ROLES.PYME ? ' mitis-dash--pyme' : ''}`}>
       <Sidebar />
       <div className="mitis-dash__workspace">
         <Topbar />

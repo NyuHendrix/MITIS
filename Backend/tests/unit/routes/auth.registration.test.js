@@ -1,4 +1,5 @@
 jest.mock('../../../src/config/db', () => ({
+  query: jest.fn(),
   getClient: jest.fn(),
 }));
 jest.mock('../../../src/utils/passwordHash', () => ({
@@ -19,6 +20,8 @@ describe('POST /auth/register', () => {
   let client;
 
   beforeEach(() => {
+    db.query.mockReset();
+    db.query.mockResolvedValue({ rows: [{ id: 'opaque-session-id' }] });
     client = {
       query: jest.fn(async (sql) => {
         if (sql.includes('SELECT id_rol FROM roles')) return { rows: [{ id_rol: 3 }] };
@@ -56,6 +59,7 @@ describe('POST /auth/register', () => {
       });
 
     expect(response.status).toBe(201);
+    expect(response.headers['set-cookie'][0]).toContain('mitis-session=opaque-session-id');
     expect(response.body.user.role).toBe('pyme');
     expect(response.body.user.subscriptionStatus).toBe('trial');
     expect(response.body.user.trialEndsAt).toBe(trialEndsAt);
@@ -68,5 +72,15 @@ describe('POST /auth/register', () => {
       ['pyme']
     );
     expect(client.release).toHaveBeenCalledTimes(1);
+    expect(db.query).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO sesiones_activas'),
+      [
+        '00000000-0000-4000-8000-000000000001',
+        organizationId,
+        'pyme',
+        expect.any(String),
+        expect.any(String)
+      ]
+    );
   });
 });

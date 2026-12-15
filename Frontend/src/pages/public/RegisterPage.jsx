@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Building2, Check, ExternalLink, Eye, EyeOff, FileText, Mail, ShieldCheck, UserRound } from 'lucide-react';
 import { authApi } from '../../api/auth.api.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 import AuthFooter from '../../components/auth/AuthFooter.jsx';
 import { clearAuthDraft, readAuthDraft, writeAuthDraft } from '../../utils/authDraftStorage.js';
 import { beginGoogleOAuth, clearSupabaseOAuthSession, getSupabaseClient } from '../../services/supabaseAuth.js';
@@ -35,6 +36,7 @@ function getRegistrationDraft() {
 }
 
 export default function RegisterPage() {
+  const { register } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const googleCallback = searchParams.get('oauth') === 'google';
@@ -137,9 +139,9 @@ export default function RegisterPage() {
         return;
       }
 
-      await authApi.register(form);
+      await register(form);
       clearAuthDraft(REGISTER_DRAFT);
-      navigate('/contrasena-actualizada', { replace: true, state: { registration: true, email: form.email, organization: form.organization } });
+      navigate('/panel/cliente', { replace: true });
     } catch (caught) {
       setError(
         (Array.isArray(caught.details) && caught.details.join(' '))

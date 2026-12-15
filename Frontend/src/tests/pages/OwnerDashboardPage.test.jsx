@@ -1,48 +1,71 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-vi.mock('../../api/agents.api.js', () => ({
-  agentsApi: { list: vi.fn() }
+vi.mock('../../api/metrics.api.js', () => ({
+  metricsApi: {
+    summary: vi.fn(),
+    trend: vi.fn(),
+    channelShare: vi.fn()
+  }
 }));
 
 vi.mock('../../context/AuthContext.jsx', () => ({
-  useAuth: () => ({ role: 'pyme' })
+  useAuth: () => ({ role: 'pyme', user: { fullName: 'Ana Perez' } })
 }));
 
-import { agentsApi } from '../../api/agents.api.js';
+import { metricsApi } from '../../api/metrics.api.js';
 import OwnerDashboardPage from '../../pages/dashboard/OwnerDashboardPage.jsx';
 
 describe('OwnerDashboardPage', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  test('muestra el catálogo conectado y limita la apertura según el rol', async () => {
-    agentsApi.list.mockResolvedValue([
-      { codigo: 'breidy', nombre: 'Breidy', proposito: 'Responde consultas.', roles_permitidos: ['pyme'] },
-      { codigo: 'cumplimiento', nombre: 'Cumplimiento', proposito: 'Protege datos.', roles_permitidos: ['admin', 'auditor'] }
+  test('muestra el resumen y los indicadores principales', async () => {
+    metricsApi.summary.mockResolvedValue({
+      totalSales: 125000,
+      avgTicket: 12500,
+      grossMargin: 32,
+      topProduct: { name: 'Café', share: 40 },
+      costCoverage: { missingCurrent: 2 },
+      deltas: { totalSales: 8.5, avgTicket: -1.2, grossMargin: 3 }
+    });
+    metricsApi.trend.mockResolvedValue([
+      { mes: 'Jul', ventas: 80000 },
+      { mes: 'Ago', ventas: 125000 }
+    ]);
+    metricsApi.channelShare.mockResolvedValue([
+      { name: 'Tienda', value: 70 },
+      { name: 'Online', value: 30 }
     ]);
 
     render(<MemoryRouter><OwnerDashboardPage /></MemoryRouter>);
 
-    expect(await screen.findByRole('heading', { name: 'Centro de agentes' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Breidy' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Cumplimiento' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /No disponible para este rol/ })).toBeDisabled();
+    expect(await screen.findByRole('heading', { name: 'Buenos días, Ana' })).toBeInTheDocument();
+    expect(screen.getByText('Café')).toBeInTheDocument();
+    expect(screen.getByText('2')).toBeInTheDocument();
+    expect(screen.getByText('Ventas del mes')).toBeInTheDocument();
+    expect(screen.getByText(/3,0 pts vs\. mes anterior/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Evolución de ventas' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Canales de venta' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Conversar con Breidy/ })).toHaveAttribute('href', '/breidy');
+    expect(screen.getByRole('link', { name: /Ver reportes/ })).toHaveAttribute('href', '/reportes');
   });
 
-  test('filtra los agentes cargados por búsqueda sin depender de datos precargados', async () => {
-    agentsApi.list.mockResolvedValue([
-      { codigo: 'breidy', nombre: 'Breidy', proposito: 'Responde consultas.', roles_permitidos: ['pyme'] },
-      { codigo: 'cumplimiento', nombre: 'Cumplimiento', proposito: 'Protege datos.', roles_permitidos: ['pyme'] }
-    ]);
+  test('muestra el estado inicial cuando no existen ventas', async () => {
+    metricsApi.summary.mockResolvedValue({
+      totalSales: 0,
+      avgTicket: 0,
+      grossMargin: null,
+      topProduct: null,
+      costCoverage: { missingCurrent: 0 }
+    });
+    metricsApi.trend.mockResolvedValue([]);
+    metricsApi.channelShare.mockResolvedValue([]);
 
     render(<MemoryRouter><OwnerDashboardPage /></MemoryRouter>);
-    await screen.findByRole('heading', { name: 'Centro de agentes' });
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar agente por función o tarea' }), {
-      target: { value: 'protege' }
-    });
 
-    expect(screen.getByRole('heading', { name: 'Cumplimiento' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Breidy' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Empieza por registrar tus ventas')).toBeInTheDocument();
+    expect(screen.getByText('Aquí verás la evolución de tus ventas.')).toBeInTheDocument();
+    expect(screen.getByText('Tus canales aparecerán aquí al registrar ventas.')).toBeInTheDocument();
   });
 });
