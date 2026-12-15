@@ -5,6 +5,7 @@ const Joi = require('joi');
 
 const esquemaAgente = Joi.object({
   pregunta: Joi.string().trim().min(3).max(1000).required(),
+  modo: Joi.string().valid('analitico', 'ejecutivo', 'explorar').default('analitico'),
   desde: Joi.date().iso().raw(),
   hasta: Joi.date().iso().raw(),
   usuario_id: Joi.string().guid({ version: ['uuidv4', 'uuidv5'] }),

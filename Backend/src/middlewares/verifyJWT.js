@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const db = require('../config/db');
 const env = require('../config/env');
 const { ROLES } = require('../config/constants');
+const { runWithContext } = require('../services/ia/requestContext');
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const allowedRoles = Object.values(ROLES);
@@ -136,7 +137,11 @@ const verifyJWT = async (req, res, next) => {
       }
     }
 
-    next();
+    return runWithContext({
+      organizacionId: req.usuario.organizacion_id,
+      usuarioId: req.usuario.id,
+      rol: req.usuario.rol,
+    }, next);
   } catch (error) {
     return next(error);
   }

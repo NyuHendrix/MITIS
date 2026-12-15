@@ -28,12 +28,18 @@ describe('POST /auth/register', () => {
         if (sql.includes('INSERT INTO organizaciones')) {
           return { rows: [{
             id: organizationId,
+            nombre: 'Empresa de prueba',
             estado_suscripcion: 'trial',
             prueba_hasta: trialEndsAt,
           }] };
         }
         if (sql.includes('INSERT INTO usuarios')) {
-          return { rows: [{ id: '00000000-0000-4000-8000-000000000001', organizacion_id: organizationId, email: 'pyme@example.test' }] };
+          return { rows: [{
+            id: '00000000-0000-4000-8000-000000000001',
+            organizacion_id: organizationId,
+            email: 'pyme@example.test',
+            nombre_completo: 'Ana Vargas',
+          }] };
         }
         return { rows: [], rowCount: 1 };
       }),
@@ -52,6 +58,7 @@ describe('POST /auth/register', () => {
       .send({
         email: 'pyme@example.test',
         password: 'secure-password',
+        fullName: 'Ana Vargas',
         organization: 'Empresa de prueba',
         taxId: '',
         termsAccepted: true,
@@ -61,15 +68,21 @@ describe('POST /auth/register', () => {
     expect(response.status).toBe(201);
     expect(response.headers['set-cookie'][0]).toContain('mitis-session=opaque-session-id');
     expect(response.body.user.role).toBe('pyme');
+    expect(response.body.user.fullName).toBe('Ana Vargas');
+    expect(response.body.user.organization).toBe('Empresa de prueba');
     expect(response.body.user.subscriptionStatus).toBe('trial');
     expect(response.body.user.trialEndsAt).toBe(trialEndsAt);
     expect(client.query).toHaveBeenCalledWith(
       expect.stringContaining("now() + interval '7 days'"),
-      ['Empresa de prueba', null]
+      ['Empresa de prueba', null, 'esencial', 'mensual']
     );
     expect(client.query).toHaveBeenCalledWith(
       expect.stringContaining('SELECT id_rol FROM roles'),
       ['pyme']
+    );
+    expect(client.query).toHaveBeenCalledWith(
+      expect.stringContaining('nombre_completo'),
+      [organizationId, 3, null, 'pyme@example.test', 'hashed-password', 'Ana Vargas']
     );
     expect(client.release).toHaveBeenCalledTimes(1);
     expect(db.query).toHaveBeenCalledWith(

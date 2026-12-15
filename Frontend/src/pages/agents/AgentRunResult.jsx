@@ -1,4 +1,4 @@
-export default function AgentRunResult({ result, error, title = 'Resultado' }) {
+export default function AgentRunResult({ result, error, title = 'Resultado', showDetails = true }) {
   if (!result && !error) return null;
 
   return (
@@ -15,12 +15,12 @@ export default function AgentRunResult({ result, error, title = 'Resultado' }) {
           {result.ia?.estado === 'consentimiento_requerido' && (
             <p role="status">Autoriza “Análisis con Breidy IA” en el Centro de privacidad para que Kimi redacte la respuesta. Los resultados deterministas siguen disponibles.</p>
           )}
-          <details>
+          {showDetails && <details>
             <summary>Ver datos y validaciones</summary>
             <pre>{JSON.stringify(Object.fromEntries(
               Object.entries(result).filter(([key]) => key !== 'ia')
             ), null, 2)}</pre>
-          </details>
+          </details>}
         </>
       )}
     </article>

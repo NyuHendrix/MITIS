@@ -1,0 +1,18 @@
+const express = require('express');
+const Joi = require('joi');
+const verifyJWT = require('../middlewares/verifyJWT');
+const validate = require('../middlewares/validate');
+const controller = require('../controllers/asistenteVoz.controller');
+
+const router = express.Router();
+const schema = Joi.object({
+  mensaje: Joi.string().trim().min(1).max(1000).required(),
+  historial: Joi.array().items(Joi.object({
+    role: Joi.string().valid('user', 'assistant').required(),
+    content: Joi.string().trim().min(1).max(1000).required(),
+  }).unknown(false)).max(8).default([]),
+}).unknown(false);
+
+router.post('/', verifyJWT, validate(schema), controller.conversar);
+
+module.exports = router;

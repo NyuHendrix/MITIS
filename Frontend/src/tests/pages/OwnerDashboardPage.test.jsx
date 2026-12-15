@@ -40,7 +40,7 @@ describe('OwnerDashboardPage', () => {
 
     render(<MemoryRouter><OwnerDashboardPage /></MemoryRouter>);
 
-    expect(await screen.findByRole('heading', { name: 'Buenos días, Ana' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument();
     expect(screen.getByText('Café')).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();
     expect(screen.getByText('Ventas del mes')).toBeInTheDocument();
@@ -67,5 +67,19 @@ describe('OwnerDashboardPage', () => {
     expect(await screen.findByText('Empieza por registrar tus ventas')).toBeInTheDocument();
     expect(screen.getByText('Aquí verás la evolución de tus ventas.')).toBeInTheDocument();
     expect(screen.getByText('Tus canales aparecerán aquí al registrar ventas.')).toBeInTheDocument();
+  });
+
+  test('no sustituye errores de la API por métricas de demostración', async () => {
+    metricsApi.summary.mockRejectedValue(new Error('API no disponible'));
+    metricsApi.trend.mockRejectedValue(new Error('API no disponible'));
+    metricsApi.channelShare.mockRejectedValue(new Error('API no disponible'));
+
+    render(<MemoryRouter><OwnerDashboardPage /></MemoryRouter>);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('API no disponible');
+    expect(screen.getAllByText('—')).toHaveLength(3);
+    expect(screen.getByText('Aún sin datos')).toBeInTheDocument();
+    expect(screen.queryByText('Café torrefacto 500 g')).not.toBeInTheDocument();
+    expect(screen.queryByText('Estás viendo datos de demostración.')).not.toBeInTheDocument();
   });
 });

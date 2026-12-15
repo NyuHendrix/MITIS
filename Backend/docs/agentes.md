@@ -60,6 +60,10 @@ de series no requieren proveedor externo ni consentimiento de IA.
 | `asistente_contable` | admin | `cierre_preliminar`, `alcance` | Borrador basado en ventas/costos existentes o inventario de capacidades y faltantes. |
 | `mapeo_csv` | admin, vendedor | `sugerir` | Encabezados de un CSV; sugiere la correspondencia con campos de ventas, marca `faltantes` y `sin_mapear`. Es una sugerencia local y no almacena el archivo. |
 
+Breidy acepta además `parametros.modo` con los valores `analitico` (predeterminado),
+`ejecutivo` o `explorar`. El modo solo cambia las instrucciones de presentación de
+la respuesta: nunca amplía los datos disponibles ni permite omitir las validaciones.
+
 `vendedor` corresponde al rol de cliente mostrado en la matriz de agentes. La
 organización y el usuario siempre se toman de la sesión verificada, no de los
 parámetros enviados por el cliente.

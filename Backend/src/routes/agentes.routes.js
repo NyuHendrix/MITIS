@@ -5,6 +5,7 @@ const rbac = require('../middlewares/rbac');
 const validate = require('../middlewares/validate');
 const controller = require('../controllers/agentes.controller');
 const agentes = require('../services/agentes/registro');
+const entitlements = require('../services/ia/entitlements');
 
 const router = express.Router();
 const ejecutarSchema = Joi.object({
@@ -24,6 +25,18 @@ const ejecucionesAgenteSchema = Joi.object({
 const codigoSchema = Joi.object({
   codigo: Joi.string().trim().min(1).max(60).required(),
 });
+const providerSchema = Joi.object({
+  proveedor: Joi.string().valid(...entitlements.SUPPORTED_PROVIDERS).required(),
+});
+const modelSettingsSchema = Joi.object({
+  activo: Joi.boolean(),
+  seleccionado: Joi.boolean(),
+}).or('activo', 'seleccionado').unknown(false);
+const tokenRequestSchema = Joi.object({
+  proveedor: Joi.string().valid(...entitlements.SUPPORTED_PROVIDERS).required(),
+  tokens: Joi.number().integer().min(1).max(5000000).required(),
+  motivo: Joi.string().trim().min(10).max(500).required(),
+}).unknown(false);
 
 router.get('/', verifyJWT, controller.listar);
 router.get('/modelos', verifyJWT, controller.modelos);
@@ -34,6 +47,48 @@ router.get(
   validate({ query: ejecucionesQuerySchema }),
   controller.listarEjecuciones
 );
+router.get('/consumo', verifyJWT, async (req, res, next) => {
+  try {
+    return res.json(await entitlements.overview(req.usuario.organizacion_id));
+  } catch (error) {
+    return next(error);
+  }
+});
+router.patch(
+  '/modelos/:proveedor',
+  verifyJWT,
+  rbac('admin', 'pyme'),
+  validate({ params: providerSchema, body: modelSettingsSchema }),
+  async (req, res, next) => {
+    try {
+      return res.json(await entitlements.updateModel(
+        req.usuario.organizacion_id,
+        req.usuario.id,
+        req.params.proveedor,
+        {
+          active: req.body.activo,
+          selected: req.body.seleccionado,
+        }
+      ));
+    } catch (error) {
+      return next(error);
+    }
+  }
+);
+router.post('/solicitudes-tokens', verifyJWT, validate(tokenRequestSchema), async (req, res, next) => {
+  try {
+    const request = await entitlements.createTokenRequest({
+      organizationId: req.usuario.organizacion_id,
+      userId: req.usuario.id,
+      provider: req.body.proveedor,
+      tokens: req.body.tokens,
+      reason: req.body.motivo,
+    });
+    return res.status(201).json(request);
+  } catch (error) {
+    return next(error);
+  }
+});
 router.get(
   '/:codigo/ejecuciones',
   verifyJWT,

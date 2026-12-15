@@ -20,7 +20,6 @@ La interfaz queda disponible en `http://localhost:5173`.
 - `VITE_USE_MOCKS=true`: usa datos simulados en memoria, sin requerir el backend.
 - `VITE_USE_MOCKS=false`: usa la API real y JWT.
 - `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`: URL y publishable key (`sb_publishable_...`) de Supabase Auth. También se acepta la clave heredada `anon`.
-- `VITE_ENABLE_DEMO=false`: habilita solo los indicadores de demostración donde se implemente explícitamente; no cambia el origen de autenticación.
 
 Vite publica todos los valores `VITE_*` dentro del JavaScript del navegador. Nunca
 coloques aquí contraseñas, `service_role`, claves secretas de proveedores, claves JWT

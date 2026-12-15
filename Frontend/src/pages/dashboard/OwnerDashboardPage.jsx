@@ -56,6 +56,7 @@ export default function OwnerDashboardPage() {
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
+    setData({ summary: null, trend: [], channels: [] });
     try {
       const [summary, trend, channels] = await Promise.all([
         metricsApi.summary(),
@@ -81,7 +82,7 @@ export default function OwnerDashboardPage() {
 
   const { summary, trend, channels } = data;
   const hasSales = trend.some((item) => Number(item.ventas) > 0);
-  const name = user?.fullName?.split(' ')[0] || 'equipo';
+  const name = user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'equipo';
   const missingCosts = Number(summary?.costCoverage?.missingCurrent || 0);
   const month = new Intl.DateTimeFormat('es-CR', { month: 'long' }).format(new Date());
 
@@ -90,7 +91,8 @@ export default function OwnerDashboardPage() {
       <header className="pyme-dashboard__header">
         <div>
           <p>Así va tu negocio hoy.</p>
-          <h1>Buenos días, {name}</h1>
+          <h1>Hola, {name}</h1>
+          {user?.organization && <span className="pyme-dashboard__organization">{user.organization}</span>}
         </div>
         <div className="pyme-dashboard__actions">
           <div className="pyme-dashboard__period">
@@ -105,8 +107,6 @@ export default function OwnerDashboardPage() {
       </header>
 
       {error && <p className="mitis-dashboard-message" role="alert">No pudimos cargar el resumen: {error}</p>}
-      {summary?.demo && <p className="mitis-dashboard-message" role="status">Estás viendo datos de demostración.</p>}
-
       <div className="pyme-dashboard__layout">
         <div className="pyme-dashboard__primary">
           <section className="pyme-metrics" aria-label="Indicadores clave">

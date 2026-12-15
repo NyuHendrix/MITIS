@@ -100,7 +100,7 @@ async function ejecutar({ codigo, accion, parametros, usuario, profundidad = 0 }
       agenteId: rows[0].id_agente,
       agenteCodigo: codigo,
       accion,
-      resultado: error.status === 400 || error.status === 403 ? 'rechazado' : 'error',
+      resultado: [400, 403, 429].includes(error.status) ? 'rechazado' : 'error',
       duracionMs: Date.now() - inicio,
     });
     throw error;
@@ -126,6 +126,7 @@ async function ejecutar({ codigo, accion, parametros, usuario, profundidad = 0 }
     ia = await agenteResponder.generar(codigo, accion, resultado, {
       organizacionId: usuario.organizacion_id,
       usuarioId: usuario.id,
+      modo: parametros.modo,
     });
   } catch (error) {
     await registrarEjecucion({
@@ -282,8 +283,8 @@ async function modelos(req, res, next) {
       proveedor: capacidades,
       capacidades: {
         chat: capacidades.configurado,
-        vision: disponibleVision(),
-        imagen: disponibleImagen(),
+        vision: await disponibleVision({ proveedor: capacidades.proveedor }),
+        imagen: await disponibleImagen({ proveedor: capacidades.proveedor }),
       },
       modelos_locales: [
         { nombre: clasificador.MODELO, uso: 'clasificación de intenciones y selección de agente' },

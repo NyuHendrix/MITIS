@@ -122,6 +122,20 @@ describe('Redacción de respuestas de agentes', () => {
     });
   });
 
+  test('aplica el modo ejecutivo sin relajar el uso exclusivo de hechos', async () => {
+    db.query.mockResolvedValue({ rows: [{ id: 'consent-id' }] });
+
+    await agentResponder.generar('analista_reportes', 'resumen', {}, {
+      organizacionId: 'org-id',
+      usuarioId: 'user-id',
+      modo: 'ejecutivo',
+    });
+
+    const prompt = chatCompletion.mock.calls[0][0][0].content;
+    expect(prompt).toContain('Comienza por la conclusión principal');
+    expect(prompt).toContain('no inventes datos, citas ni recomendaciones');
+  });
+
   test('resume los hechos del agente delegado por Breidy', async () => {
     db.query.mockResolvedValue({ rows: [{ id: 'consent-id' }] });
 

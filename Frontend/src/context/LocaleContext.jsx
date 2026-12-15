@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { translations } from '../i18n/index.js';
 import { canonicalizeInterfaceText, translateInterfaceText } from '../i18n/interfaceTranslations.js';
+import { useAuth } from './AuthContext.jsx';
 
 export const LANGUAGES = [
   { code: 'es', label: 'Español', shortLabel: 'ES', htmlLang: 'es-CR', direction: 'ltr' },
@@ -41,6 +42,7 @@ function interpolate(message, values) {
 }
 
 export function LocaleProvider({ children }) {
+  const { user } = useAuth();
   const [locale, setLocale] = useState(getInitialLanguage);
   const language = LANGUAGES.find((option) => option.code === locale) || LANGUAGES[0];
 
@@ -53,6 +55,17 @@ export function LocaleProvider({ children }) {
       // El idioma seleccionado permanece activo durante esta sesión.
     }
   }, []);
+
+  useEffect(() => {
+    if (LANGUAGES.some((option) => option.code === user?.locale)) {
+      setLocale(user.locale);
+      try {
+        localStorage.setItem(STORAGE_KEY, user.locale);
+      } catch {
+        // El idioma permanece en memoria cuando storage no está disponible.
+      }
+    }
+  }, [user?.id, user?.locale]);
 
   useEffect(() => {
     document.documentElement.lang = language.htmlLang;

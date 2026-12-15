@@ -15,6 +15,7 @@ export default function AdminDashboardPage() {
   const loadSummary = useCallback(async () => {
     setLoading(true);
     setError('');
+    setSummary(null);
     try {
       setSummary(await adminApi.summary());
     } catch (requestError) {
@@ -29,7 +30,7 @@ export default function AdminDashboardPage() {
   }, [loadSummary]);
 
   const metrics = [
-    ['Empresas registradas', summary ? numberFormat.format(summary.registeredCompanies) : '—', 'Con cuenta administradora', Users],
+    ['Empresas registradas', summary ? numberFormat.format(summary.registeredCompanies) : '—', 'Con cuenta PYME o administradora', Users],
     ['Consultas a Breidy', summary ? numberFormat.format(summary.breidyCalls) : '—', 'Ejecuciones registradas', Sparkles],
     ['Cargas CSV', summary ? numberFormat.format(summary.csvLoads) : '—', 'Registros de importación', FileText],
     ['Automatizaciones activas', summary ? `${summary.activeAutomations} / ${summary.totalAutomations}` : '—', 'Activas / configuradas', RefreshCw]
@@ -52,7 +53,7 @@ export default function AdminDashboardPage() {
           </section>
           <div className="mitis-page-head">
             <div>
-              <p>{user?.fullName || 'Administrador'} · San José</p>
+              <p>{user?.fullName || user?.email || 'Administración'}</p>
               <h2>Resumen operativo</h2>
               {error && <p role="alert">No se pudieron cargar las métricas: {error}</p>}
             </div>

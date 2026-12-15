@@ -11,6 +11,7 @@ import SessionExpiryModal from '../components/feedback/SessionExpiryModal.jsx';
 import useSessionTimeout from '../hooks/useSessionTimeout.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { ROLES } from '../utils/roles.js';
+import VoiceAssistant from '../components/VoiceAssistant.jsx';
 
 export default function DashboardLayout({ children }) {
   const sessionTimeout = useSessionTimeout();
@@ -40,6 +41,7 @@ export default function DashboardLayout({ children }) {
         <MobileNav />
       </div>
       <SessionExpiryModal open={sessionTimeout.warning} onDismiss={sessionTimeout.dismissWarning} onLogout={sessionTimeout.logout} />
+      {(user?.role === ROLES.PYME || user?.role === ROLES.ADMIN_MASTER) && <VoiceAssistant />}
     </div>
   );
 }

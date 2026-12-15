@@ -24,7 +24,19 @@ const adminNavigation = [
   { to: '/admin/usuarios', label: 'Usuarios y roles', icon: 'users' },
   { to: '/admin/agentes', label: 'Agentes y accesos', icon: 'shield' },
   { to: '/admin/solicitudes', label: 'Solicitudes', icon: 'doc' },
+  { to: '/admin/solicitudes-tokens', label: 'Tokens adicionales', icon: 'spark' },
   { to: '/admin/automatizaciones', label: 'Automatizaciones', icon: 'flow' },
+  ...account
+];
+
+const clientNavigation = [
+  { to: '/panel/cliente', label: 'Panel', icon: 'home' },
+  { to: '/ventas/cargar', label: 'Cargar CSV', icon: 'upload' },
+  { to: '/ventas/historial', label: 'Historial CSV', icon: 'history' },
+  { to: '/breidy', label: 'Breidy', icon: 'chat' },
+  { to: '/agentes', label: 'Agentes', icon: 'spark' },
+  { to: '/integraciones', label: 'Divisas', icon: 'link' },
+  { to: '/reportes', label: 'Reportes', icon: 'doc' },
   ...account
 ];
 
@@ -41,16 +53,8 @@ export const NAV_BY_ROLE = Object.freeze({
     { to: '/integraciones', label: 'Divisas', icon: 'link' },
     ...account
   ],
-  [ROLES.CLIENT]: [
-    { to: '/panel/cliente', label: 'Panel', icon: 'home' },
-    { to: '/ventas/cargar', label: 'Cargar CSV', icon: 'upload' },
-    { to: '/ventas/historial', label: 'Historial CSV', icon: 'history' },
-    { to: '/breidy', label: 'Breidy', icon: 'chat' },
-    { to: '/agentes', label: 'Agentes', icon: 'spark' },
-    { to: '/integraciones', label: 'Divisas', icon: 'link' },
-    { to: '/reportes', label: 'Reportes', icon: 'doc' },
-    ...account
-  ],
+  [ROLES.CLIENT]: clientNavigation,
+  [ROLES.PYME]: clientNavigation,
   [ROLES.AUDITOR]: [
     { to: '/panel/auditor', label: 'Panel', icon: 'home' },
     { to: '/auditoria/bitacoras', label: 'Bitácoras', icon: 'doc' },

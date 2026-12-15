@@ -13,6 +13,7 @@ const erpRoutes = require('./erp.routes');
 const haciendaRoutes = require('./hacienda.routes');
 const adminRoutes = require('./admin.routes');
 const metricsRoutes = require('./metrics.routes');
+const asistenteVozRoutes = require('./asistenteVoz.routes');
 
 router.use('/auth', authRoutes);
 router.use('/ventas', ventasRoutes);
@@ -27,5 +28,6 @@ router.use('/erp', erpRoutes);
 router.use('/hacienda', haciendaRoutes);
 router.use('/admin', adminRoutes);
 router.use('/metrics', metricsRoutes);
+router.use('/asistente-voz', asistenteVozRoutes);
 
 module.exports = router;

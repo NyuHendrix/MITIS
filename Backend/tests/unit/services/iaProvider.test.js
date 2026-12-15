@@ -5,6 +5,7 @@ jest.mock('../../../src/config/env', () => ({
 }));
 
 const env = require('../../../src/config/env');
+const { runWithContext } = require('../../../src/services/ia/requestContext');
 const {
   chatCompletion,
   visionCompletion,
@@ -41,8 +42,8 @@ describe('Proveedor de IA', () => {
         json: async () => ({ choices: [{ message: { content: 'corta' } }] }),
       });
 
-    await chatCompletion([{ role: 'user', content: 'resumen' }]);
-    await chatCompletion([{ role: 'user', content: 'resumen' }], { maxTokens: 128 });
+    await runWithContext({ rol: 'admin_maestro' }, () => chatCompletion([{ role: 'user', content: 'resumen' }]));
+    await runWithContext({ rol: 'admin_maestro' }, () => chatCompletion([{ role: 'user', content: 'resumen' }], { maxTokens: 128 }));
 
     expect(JSON.parse(global.fetch.mock.calls[0][1].body).max_tokens).toBe(512);
     expect(JSON.parse(global.fetch.mock.calls[1][1].body).max_tokens).toBe(128);
@@ -55,7 +56,8 @@ describe('Proveedor de IA', () => {
       json: async () => ({ choices: [{ message: { content: 'Resumen verificado.' } }] }),
     });
 
-    await expect(chatCompletion([{ role: 'user', content: 'resumen' }])).resolves.toBe('Resumen verificado.');
+    await expect(runWithContext({ rol: 'admin_maestro' }, () => chatCompletion([{ role: 'user', content: 'resumen' }])))
+      .resolves.toBe('Resumen verificado.');
 
     expect(global.fetch).toHaveBeenCalledWith(
       'https://api.moonshot.ai/v1/chat/completions',
@@ -66,16 +68,46 @@ describe('Proveedor de IA', () => {
     );
   });
 
+  test('adapta solicitudes al endpoint de mensajes de Claude', async () => {
+    env.aiProvider = 'anthropic';
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        content: [{ type: 'text', text: 'Respuesta Claude.' }],
+        usage: { input_tokens: 4, output_tokens: 3 },
+      }),
+    });
+
+    await expect(runWithContext({ rol: 'admin_maestro' }, () => chatCompletion([
+      { role: 'system', content: 'Responde breve.' },
+      { role: 'user', content: 'Hola.' },
+    ]))).resolves.toBe('Respuesta Claude.');
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      'https://api.anthropic.com/v1/messages',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          'x-api-key': 'test-key',
+          'anthropic-version': '2023-06-01',
+        }),
+        body: expect.stringContaining('"max_tokens":512'),
+      })
+    );
+    const body = JSON.parse(global.fetch.mock.calls[0][1].body);
+    expect(body.system).toBe('Responde breve.');
+    expect(body.messages).toEqual([{ role: 'user', content: 'Hola.' }]);
+  });
+
   test('envía imágenes en base64 al modelo de visión del proveedor', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ choices: [{ message: { content: '{"emisor":"Demo"}' } }] }),
     });
 
-    await expect(visionCompletion({
+    await expect(runWithContext({ rol: 'admin_maestro' }, () => visionCompletion({
       prompt: 'Extrae la factura.',
       imagenes: [{ base64: 'QUJD', tipo: 'image/png' }],
-    })).resolves.toBe('{"emisor":"Demo"}');
+    }))).resolves.toBe('{"emisor":"Demo"}');
 
     const [url, opciones] = global.fetch.mock.calls[0];
     expect(url).toBe('https://api.groq.com/openai/v1/chat/completions');
@@ -87,30 +119,31 @@ describe('Proveedor de IA', () => {
     ]);
   });
 
-  test('informa indisponibilidad de visión cuando falta clave o modelo', () => {
-    expect(disponibleVision()).toBe(true);
+  test('informa indisponibilidad de visión cuando falta clave o modelo', async () => {
+    expect(await disponibleVision()).toBe(true);
 
     env.aiProvider = 'kimi';
-    expect(disponibleVision()).toBe(false);
+    expect(await disponibleVision()).toBe(false);
 
     env.aiProvider = 'groq';
     env.aiApiKey = '';
-    expect(disponibleVision()).toBe(false);
+    expect(await disponibleVision()).toBe(false);
   });
 
   test('genera imágenes solo cuando hay modelo de imagen configurado', async () => {
-    expect(disponibleImagen()).toBe(false);
-    await expect(generarImagen('gráfico de ventas')).rejects.toMatchObject({ status: 503 });
+    expect(await disponibleImagen()).toBe(false);
+    await expect(runWithContext({ rol: 'admin_maestro' }, () => generarImagen('gráfico de ventas')))
+      .rejects.toMatchObject({ status: 503 });
 
     env.aiImageModel = 'img-demo';
-    expect(disponibleImagen()).toBe(true);
+    expect(await disponibleImagen()).toBe(true);
 
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ data: [{ b64_json: 'aW1h' }] }),
     });
 
-    await expect(generarImagen('gráfico de ventas')).resolves.toEqual({
+    await expect(runWithContext({ rol: 'admin_maestro' }, () => generarImagen('gráfico de ventas'))).resolves.toEqual({
       proveedor: 'groq',
       modelo: 'img-demo',
       b64_json: 'aW1h',

@@ -114,7 +114,13 @@ function resumirHechos(codigo, salida) {
   }
 }
 
-async function generar(codigo, accion, salida, { organizacionId, usuarioId }) {
+const RESPONSE_MODE_INSTRUCTIONS = Object.freeze({
+  analitico: 'Presenta primero los datos y cálculos relevantes; distingue hechos, ausencias de datos y validaciones pendientes.',
+  ejecutivo: 'Comienza por la conclusión principal y resume después las cifras y los riesgos relevantes sin omitir las limitaciones.',
+  explorar: 'Explica los hallazgos con claridad y señala relaciones o consultas adicionales sustentadas únicamente en los hechos disponibles.',
+});
+
+async function generar(codigo, accion, salida, { organizacionId, usuarioId, modo = 'analitico' }) {
   const proveedor = normalizarProveedor(env.aiProvider) || env.aiProvider || 'kimi';
   if (!env.aiApiKey) {
     return { proveedor, estado: 'no_configurada' };
@@ -126,11 +132,13 @@ async function generar(codigo, accion, salida, { organizacionId, usuarioId }) {
   }
 
   const hechos = resumirHechos(codigo, salida);
+  const instruccionModo = RESPONSE_MODE_INSTRUCTIONS[modo] || RESPONSE_MODE_INSTRUCTIONS.analitico;
   const respuesta = await chatCompletion([
     {
       role: 'system',
       content: [
         'Eres el asistente de MITIS. Redacta en español una respuesta breve y clara.',
+        instruccionModo,
         'Usa exclusivamente los hechos del JSON proporcionado; no inventes datos, citas ni recomendaciones.',
         'Respeta literalmente los avisos, limitaciones y estados de revisión profesional.',
         'Si faltan datos o los hechos dicen que no hay documentos, indícalo claramente.',

@@ -87,7 +87,7 @@ async function extraerFactura(organizacionId, usuarioId, parametros) {
     contexto,
   } = validar(esquemaExtraer, parametros);
 
-  if (!disponibleVision()) {
+  if (!await disponibleVision()) {
     const error = new Error('No hay un modelo de visión configurado para extraer facturas desde imágenes.');
     error.status = 503;
     throw error;

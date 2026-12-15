@@ -3,6 +3,7 @@ const Joi = require('joi');
 const db = require('../config/db');
 const verifyJWT = require('../middlewares/verifyJWT');
 const rbac = require('../middlewares/rbac');
+const entitlements = require('../services/ia/entitlements');
 
 const router = express.Router();
 const ASSIGNABLE_ROLES = ['admin_maestro', 'admin', 'pyme', 'analista', 'vendedor', 'auditor'];
@@ -16,6 +17,7 @@ const PROFILE_ROLE = Object.freeze({
 });
 
 router.get('/summary', verifyJWT, rbac('admin'), async (req, res) => {
+  const isMaster = req.usuario.rol === 'admin_maestro';
   const { rows } = await db.query(
     `SELECT
        (SELECT count(DISTINCT o.id)::integer
@@ -23,21 +25,23 @@ router.get('/summary', verifyJWT, rbac('admin'), async (req, res) => {
         JOIN public.usuarios AS u
          ON u.organizacion_id = o.id
         JOIN public.roles AS r
-          ON r.id_rol = u.id_rol           AND r.codigo IN ('admin', 'pyme')) AS registered_companies,
+          ON r.id_rol = u.id_rol AND r.codigo IN ('admin', 'pyme', 'vendedor')
+        WHERE ($2::boolean OR o.id = $1)) AS registered_companies,
        (SELECT count(*)::integer
         FROM public.bitacora_agente AS b
         JOIN public.agentes AS a ON a.id_agente = b.id_agente
-        WHERE b.organizacion_id = $1 AND a.codigo = 'breidy') AS breidy_calls,
+        WHERE a.codigo = 'breidy'
+          AND ($2::boolean OR b.organizacion_id = $1)) AS breidy_calls,
        (SELECT count(*)::integer
         FROM public.cargas_csv
-        WHERE organizacion_id = $1) AS csv_loads,
+        WHERE ($2::boolean OR organizacion_id = $1)) AS csv_loads,
        (SELECT count(*)::integer
         FROM public.erp_cron_configuracion
-        WHERE organizacion_id = $1 AND activo = true) AS active_automations,
+        WHERE ($2::boolean OR organizacion_id = $1) AND activo = true) AS active_automations,
        (SELECT count(*)::integer
         FROM public.erp_cron_configuracion
-        WHERE organizacion_id = $1) AS total_automations`,
-    [req.usuario.organizacion_id]
+        WHERE ($2::boolean OR organizacion_id = $1)) AS total_automations`,
+    [req.usuario.organizacion_id, isMaster]
   );
   const summary = rows[0];
 
@@ -147,6 +151,34 @@ router.patch('/users/:id/role', verifyJWT, rbac('admin'), async (req, res) => {
   } finally {
     client.release();
   }
+});
+
+router.get('/ai/token-requests', verifyJWT, rbac('admin'), async (req, res) => {
+  const isMaster = req.usuario.rol === 'admin_maestro';
+  return res.json(await entitlements.listTokenRequests({
+    organizationId: req.usuario.organizacion_id,
+    isMaster,
+  }));
+});
+
+router.patch('/ai/token-requests/:id', verifyJWT, rbac('admin'), async (req, res) => {
+  const params = Joi.object({ id: Joi.string().guid().required() }).validate(req.params);
+  const body = Joi.object({
+    decision: Joi.string().valid('approve', 'reject').required(),
+    tokensAprobados: Joi.number().integer().min(1).max(5000000)
+      .when('decision', { is: 'approve', then: Joi.required(), otherwise: Joi.forbidden() }),
+  }).unknown(false).validate(req.body);
+  if (params.error || body.error) {
+    return res.status(400).json({ mensaje: 'La decisión o los tokens aprobados no son válidos.' });
+  }
+  const result = await entitlements.reviewTokenRequest({
+    id: params.value.id,
+    reviewerId: req.usuario.id,
+    isMaster: req.usuario.rol === 'admin_maestro',
+    approved: body.value.decision === 'approve',
+    approvedTokens: body.value.tokensAprobados,
+  });
+  return res.json(result);
 });
 
 module.exports = router;

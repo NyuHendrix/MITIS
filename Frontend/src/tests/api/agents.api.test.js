@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
-vi.mock('../../api/httpClient.js', () => ({ default: { get, post } }));
+const { get, post, patch } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn() }));
+vi.mock('../../api/httpClient.js', () => ({ default: { get, post, patch } }));
 
 import { agentsApi } from '../../api/agents.api.js';
 
@@ -34,5 +34,24 @@ describe('agentsApi', () => {
     get.mockResolvedValue({ data: [] });
     await agentsApi.allExecutions({ resultado: 'error' });
     expect(get).toHaveBeenCalledWith('/agentes/ejecuciones', { params: { resultado: 'error' } });
+  });
+
+  test('consulta consumo mensual y actualiza el proveedor de IA', async () => {
+    get.mockResolvedValue({ data: { plan: { codigo: 'esencial' } } });
+    patch.mockResolvedValue({ data: { proveedores: [] } });
+    await agentsApi.usage();
+    await agentsApi.updateModel('openai', { activo: false });
+    expect(get).toHaveBeenCalledWith('/agentes/consumo');
+    expect(patch).toHaveBeenCalledWith('/agentes/modelos/openai', { activo: false });
+  });
+
+  test('envía solicitudes de capacidad adicional al backend', async () => {
+    post.mockResolvedValue({ data: { estado: 'pendiente' } });
+    await agentsApi.requestTokens({ proveedor: 'openai', tokens: 1000, motivo: 'Aumento de actividad mensual.' });
+    expect(post).toHaveBeenCalledWith('/agentes/solicitudes-tokens', {
+      proveedor: 'openai',
+      tokens: 1000,
+      motivo: 'Aumento de actividad mensual.',
+    });
   });
 });
