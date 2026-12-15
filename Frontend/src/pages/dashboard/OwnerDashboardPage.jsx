@@ -1,214 +1,207 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
-  ArrowRight, Bot, Calculator, FileSearch, FileText, Image, LockKeyhole,
-  MessageSquareText, Search, ShieldCheck, Sparkles, TrendingUp
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  BarChart3,
+  Bot,
+  CalendarDays,
+  FileText,
+  Package,
+  RefreshCw,
+  ShoppingBag,
+  WalletCards
 } from 'lucide-react';
-import { agentsApi } from '../../api/agents.api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { metricsApi } from '../../api/metrics.api.js';
+import SalesTrendChart from '../../components/charts/SalesTrendChart.jsx';
+import ChannelShareChart from '../../components/charts/ChannelShareChart.jsx';
+import { formatCRC, formatPct } from '../../utils/formatters.js';
 
-const AGENT_DETAILS = {
-  breidy: { category: 'Asistencia', path: '/breidy', icon: Bot },
-  lector_facturas: { category: 'Facturas', path: '/agentes/lector-facturas', icon: FileSearch },
-  analista_margenes: { category: 'Análisis', path: '/agentes/analista-margen', icon: TrendingUp },
-  analista_reportes: { category: 'Reportes', path: '/agentes/narrador-reportes', icon: FileText },
-  chat_documentos: { category: 'Documentos', path: '/agentes/chat-documentos', icon: MessageSquareText },
-  generador_multimedia: { category: 'Reportes', path: '/agentes/pulso-sereno', icon: Image },
-  pulso_sereno: { category: 'Reportes', path: '/agentes/pulso-sereno', icon: Image },
-  asistente_soporte: { category: 'Asistencia', path: '/agentes/asistente-soporte', icon: Sparkles },
-  cumplimiento: { category: 'Fiscal', path: '/agentes/cumplimiento', icon: ShieldCheck },
-  asistente_contable: { category: 'Análisis', path: '/agentes/asistente-contable', icon: Calculator },
-  mapeo_csv: { category: 'Datos', path: '/agentes/mapa-csv', icon: TrendingUp },
-  mapa_csv: { category: 'Datos', path: '/agentes/mapa-csv', icon: TrendingUp }
-};
+const EMPTY = '—';
+const CHANNEL_COLORS = ['#4f765b', '#709bb4', '#d2a13c', '#9d8dbb'];
 
-const ROLE_LABELS = {
-  admin: 'Administrador',
-  pyme: 'Cliente',
-  vendedor: 'Cliente',
-  client: 'Cliente',
-  analista: 'Colaborador',
-  colaborador: 'Colaborador',
-  collaborator: 'Colaborador',
-  auditor: 'Auditor'
-};
-
-const ROLE_ALIASES = {
-  admin: ['admin'],
-  pyme: ['pyme', 'client', 'vendedor'],
-  client: ['pyme', 'client', 'vendedor'],
-  vendedor: ['pyme', 'client', 'vendedor'],
-  analista: ['analista', 'colaborador', 'collaborator'],
-  colaborador: ['analista', 'colaborador', 'collaborator'],
-  collaborator: ['analista', 'colaborador', 'collaborator'],
-  auditor: ['auditor']
-};
-
-const ROLE_FILTERS = [
-  { value: 'client', label: 'Cliente' },
-  { value: 'collaborator', label: 'Colaborador' },
-  { value: 'auditor', label: 'Auditor' },
-  { value: 'admin', label: 'Administrador' }
-];
-
-const CATEGORIES = ['Todos', 'Análisis', 'Facturas', 'Documentos', 'Fiscal', 'Reportes', 'Asistencia', 'Datos'];
-
-function agentSupportsRole(agent, role) {
-  const aliases = ROLE_ALIASES[role] || [role];
-  return (agent.roles_permitidos || []).some((allowed) => aliases.includes(allowed));
+function Change({ value, points = false }) {
+  if (typeof value !== 'number') return <span className="pyme-change is-neutral">Sin comparación disponible</span>;
+  const positive = value >= 0;
+  const Icon = positive ? ArrowUpRight : ArrowDownRight;
+  return (
+    <span className={`pyme-change ${positive ? 'is-positive' : 'is-negative'}`}>
+      <Icon size={13} aria-hidden="true" />
+      {Math.abs(value).toFixed(1).replace('.', ',')} {points ? 'pts' : '%'} vs. mes anterior
+    </span>
+  );
 }
 
-function allowedRoleLabels(agent) {
-  return [...new Set((agent.roles_permitidos || []).map((role) => ROLE_LABELS[role] || role))];
+function MetricCard({ className = '', icon: Icon, label, value, detail, delta, deltaInPoints = false }) {
+  return (
+    <article className={`pyme-metric ${className}`}>
+      <div className="pyme-metric__top">
+        <span>{label}</span>
+        <Icon size={17} aria-hidden="true" />
+      </div>
+      <strong className="pyme-metric__value">{value}</strong>
+      {delta !== undefined ? <Change value={delta} points={deltaInPoints} /> : <p>{detail}</p>}
+    </article>
+  );
 }
 
 export default function OwnerDashboardPage() {
-  const navigate = useNavigate();
-  const { role: currentRole } = useAuth();
-  const [agents, setAgents] = useState([]);
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('Todos');
-  const [roleFilter, setRoleFilter] = useState('Todos');
-  const [error, setError] = useState('');
+  const { user } = useAuth();
+  const [data, setData] = useState({ summary: null, trend: [], channels: [] });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  useEffect(() => {
-    let active = true;
-    agentsApi.list()
-      .then((items) => { if (active) setAgents(items); })
-      .catch((requestError) => { if (active) setError(requestError.message); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [summary, trend, channels] = await Promise.all([
+        metricsApi.summary(),
+        metricsApi.trend(),
+        metricsApi.channelShare()
+      ]);
+      setData({
+        summary,
+        trend,
+        channels: channels.map((channel, index) => ({
+          ...channel,
+          color: CHANNEL_COLORS[index % CHANNEL_COLORS.length]
+        }))
+      });
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const visibleAgents = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase();
-    return agents.filter((agent) => {
-      const details = AGENT_DETAILS[agent.codigo];
-      if (!details) return false;
-      const matchesSearch = !query
-        || `${agent.nombre} ${agent.proposito}`.toLocaleLowerCase().includes(query);
-      const matchesCategory = category === 'Todos' || details.category === category;
-      const matchesRole = roleFilter === 'Todos' || agentSupportsRole(agent, roleFilter);
-      return matchesSearch && matchesCategory && matchesRole;
-    });
-  }, [agents, search, category, roleFilter]);
+  useEffect(() => { load(); }, [load]);
+
+  const { summary, trend, channels } = data;
+  const hasSales = trend.some((item) => Number(item.ventas) > 0);
+  const name = user?.fullName?.split(' ')[0] || 'equipo';
+  const missingCosts = Number(summary?.costCoverage?.missingCurrent || 0);
+  const month = new Intl.DateTimeFormat('es-CR', { month: 'long' }).format(new Date());
 
   return (
-    <div className="agent-page owner-agent-page">
-      <header className="owner-agent-hero">
+    <div className="pyme-dashboard">
+      <header className="pyme-dashboard__header">
         <div>
-          <p className="owner-agent-eyebrow"><span aria-hidden="true" /> INTELIGENCIA Y ASISTENCIA ESPECIALIZADA</p>
-          <h1>Centro de agentes</h1>
-          <p className="owner-agent-intro">
-            Herramientas autónomas entrenadas para tareas operativas específicas de tu negocio,
-            con respaldo auditable y trazabilidad serena.
-          </p>
+          <p>Así va tu negocio hoy.</p>
+          <h1>Buenos días, {name}</h1>
         </div>
-        <span className="owner-agent-supervision"><span aria-hidden="true" />Ejecución serena · Supervisada</span>
+        <div className="pyme-dashboard__actions">
+          <div className="pyme-dashboard__period">
+            <CalendarDays size={16} aria-hidden="true" />
+            <span>Este mes · {month}</span>
+          </div>
+          <button className="pyme-refresh" type="button" onClick={load} disabled={loading} aria-label="Actualizar panel">
+            <RefreshCw size={15} className={loading ? 'currency-spin' : ''} />
+            {loading ? 'Actualizando' : 'Actualizar'}
+          </button>
+        </div>
       </header>
 
-      <section className="owner-agent-filters" aria-label="Buscar y filtrar agentes">
-        <label className="owner-agent-search">
-          <Search size={18} aria-hidden="true" />
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar agente por función o tarea..."
-            aria-label="Buscar agente por función o tarea"
-          />
-        </label>
-        <div className="owner-agent-role-filters" aria-label="Filtrar por rol">
-          <button
-            type="button"
-            className={roleFilter === 'Todos' ? 'active' : ''}
-            onClick={() => setRoleFilter('Todos')}
-          >
-            Todos ({agents.length})
-          </button>
-          {ROLE_FILTERS.map((item) => (
-            <button
-              type="button"
-              className={roleFilter === item.value ? 'active' : ''}
-              key={item.value}
-              onClick={() => setRoleFilter(item.value)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </section>
+      {error && <p className="mitis-dashboard-message" role="alert">No pudimos cargar el resumen: {error}</p>}
+      {summary?.demo && <p className="mitis-dashboard-message" role="status">Estás viendo datos de demostración.</p>}
 
-      <nav className="owner-agent-categories" aria-label="Categorías de agentes">
-        {CATEGORIES.map((item) => (
-          <button
-            type="button"
-            className={category === item ? 'active' : ''}
-            key={item}
-            onClick={() => setCategory(item)}
-          >
-            {item}
-          </button>
-        ))}
-      </nav>
+      <div className="pyme-dashboard__layout">
+        <div className="pyme-dashboard__primary">
+          <section className="pyme-metrics" aria-label="Indicadores clave">
+            <MetricCard
+              className="pyme-metric--sales"
+              icon={WalletCards}
+              label="Ventas del mes"
+              value={summary ? formatCRC(summary.totalSales) : EMPTY}
+              delta={summary?.deltas?.totalSales}
+            />
+            <MetricCard
+              className="pyme-metric--margin"
+              icon={BarChart3}
+              label="Margen promedio"
+              value={summary?.grossMargin == null ? EMPTY : formatPct(summary.grossMargin)}
+              detail="Margen bruto del periodo"
+              delta={summary?.deltas?.grossMargin}
+              deltaInPoints
+            />
+            <MetricCard
+              className="pyme-metric--ticket"
+              icon={ShoppingBag}
+              label="Ticket promedio"
+              value={summary ? formatCRC(summary.avgTicket) : EMPTY}
+              detail="Por venta registrada"
+              delta={summary?.deltas?.avgTicket}
+            />
+            <MetricCard
+              className="pyme-metric--product"
+              icon={Package}
+              label="Producto estrella"
+              value={summary?.topProduct?.name || 'Aún sin datos'}
+              detail={summary?.topProduct?.name ? `${formatPct(summary.topProduct.share)} de las ventas` : 'Registra ventas para identificarlo.'}
+            />
+          </section>
 
-      {error && <p className="owner-agent-message" role="alert">No se pudieron cargar los agentes: {error}</p>}
-      {loading && <p className="owner-agent-message" role="status">Cargando agentes disponibles…</p>}
-      {!loading && !error && !agents.length && (
-        <p className="owner-agent-message" role="status">No hay agentes activos disponibles.</p>
-      )}
-      {!loading && !error && agents.length > 0 && visibleAgents.length === 0 && (
-        <p className="owner-agent-message" role="status">No hay agentes disponibles con esos filtros.</p>
-      )}
+          {missingCosts > 0 && (
+            <Link className="pyme-cost-alert" to="/agentes/analista-margen">
+              <span><strong>{missingCosts}</strong> ventas requieren completar sus costos</span>
+              <span>Revisar <ArrowRight size={14} aria-hidden="true" /></span>
+            </Link>
+          )}
 
-      <section className="owner-agent-grid" aria-label="Agentes disponibles">
-        {visibleAgents.map((agent) => {
-          const details = AGENT_DETAILS[agent.codigo];
-          const Icon = details.icon;
-          const isAvailable = !currentRole || agentSupportsRole(agent, currentRole);
-          const roles = allowedRoleLabels(agent);
-          return (
-            <article
-              className={`owner-agent-card${isAvailable ? '' : ' is-restricted'}${agent.codigo === 'breidy' ? ' is-featured' : ''}`}
-              key={agent.codigo}
-            >
-              <div className="owner-agent-card__status">
-                <span className="owner-agent-card__icon"><Icon size={22} aria-hidden="true" /></span>
-                <span className={isAvailable ? 'owner-agent-pill' : 'owner-agent-pill restricted'}>
-                  <span aria-hidden="true" />{isAvailable ? 'Listo' : 'Disponible para otros roles'}
-                </span>
+          {!loading && !error && !hasSales && (
+            <section className="pyme-start">
+              <FileText size={20} aria-hidden="true" />
+              <div>
+                <strong>Empieza por registrar tus ventas</strong>
+                <p>Sube un CSV para activar tus indicadores, gráficos y recomendaciones.</p>
               </div>
-              <h2>{agent.nombre}</h2>
-              <p className="owner-agent-card__description">{agent.proposito}</p>
-              {!isAvailable && (
-                <p className="owner-agent-card__notice"><LockKeyhole size={14} aria-hidden="true" />Requiere otro rol</p>
-              )}
-              <div className="owner-agent-card__roles" aria-label="Roles permitidos">
-                {roles.map((role) => <span key={role}>{role}</span>)}
+              <Link to="/ventas/cargar">Cargar ventas <ArrowRight size={15} aria-hidden="true" /></Link>
+            </section>
+          )}
+
+          <section className="pyme-main-grid" aria-label="Análisis de ventas">
+            <article className="pyme-panel pyme-panel--trend">
+              <div className="pyme-panel__heading">
+                <div><span>Rendimiento</span><h2>Evolución de ventas</h2></div>
+                <small>Últimos 6 meses</small>
               </div>
-              {isAvailable ? (
-                <button type="button" onClick={() => navigate(details.path)}>
-                  {agent.codigo === 'breidy' ? 'Abrir asistente' : 'Abrir agente'} <ArrowRight size={16} aria-hidden="true" />
-                </button>
-              ) : (
-                <button type="button" disabled>
-                  <LockKeyhole size={15} aria-hidden="true" />No disponible para este rol
-                </button>
-              )}
+              {hasSales ? <SalesTrendChart data={trend} /> : <div className="pyme-no-data">Aquí verás la evolución de tus ventas.</div>}
             </article>
-          );
-        })}
-      </section>
-
-      <aside className="owner-agent-assurance">
-        <span className="owner-agent-assurance__icon"><Sparkles size={25} aria-hidden="true" /></span>
-        <div>
-          <strong>Paz operativa en cada ejecución</strong>
-          <p>Cada agente opera con mínima intervención, registros auditables y sin tomar decisiones financieras irreversibles sin tu confirmación expresa.</p>
+            <article className="pyme-panel pyme-panel--channels">
+              <div className="pyme-panel__heading">
+                <div><span>Origen</span><h2>Canales de venta</h2></div>
+              </div>
+              {channels.some((item) => item.value > 0)
+                ? <ChannelShareChart data={channels} />
+                : <div className="pyme-no-data">Tus canales aparecerán aquí al registrar ventas.</div>}
+            </article>
+          </section>
         </div>
-        <span className="owner-agent-assurance__proof"><ShieldCheck size={17} aria-hidden="true" />Trazabilidad criptográfica activa</span>
-      </aside>
+
+        <aside className="pyme-dashboard__aside">
+          <section className="pyme-side-card pyme-side-card--breidy">
+            <span className="pyme-side-card__icon"><Bot size={19} aria-hidden="true" /></span>
+            <div className="pyme-side-card__heading">
+              <h2>Pregúntale a Breidy</h2>
+              <p>Tu asistente comercial y fiscal</p>
+            </div>
+            <p className="pyme-side-card__copy">Aclara tus dudas y convierte los datos del negocio en decisiones.</p>
+            <Link className="pyme-side-card__link" to="/breidy">Conversar con Breidy <ArrowRight size={15} aria-hidden="true" /></Link>
+          </section>
+
+          <section className="pyme-side-card pyme-side-card--report">
+            <span className="pyme-side-card__icon"><FileText size={18} aria-hidden="true" /></span>
+            <div className="pyme-side-card__heading">
+              <h2>Resumen para tu contador</h2>
+              <p>Ventas y comprobantes del periodo, listos para revisar.</p>
+            </div>
+            <Link className="pyme-report-button" to="/reportes">Ver reportes <ArrowRight size={15} aria-hidden="true" /></Link>
+          </section>
+        </aside>
+      </div>
+
     </div>
   );
 }

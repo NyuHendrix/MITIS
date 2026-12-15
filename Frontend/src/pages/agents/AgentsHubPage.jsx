@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Bot, FileSearch, FileText, MessageSquareText, ShieldCheck, Sparkles, TrendingUp, Calculator, Image } from 'lucide-react';
+import { ArrowRight, Bot, FileSearch, FileSpreadsheet, FileText, MessageSquareText, ShieldCheck, Sparkles, TrendingUp, Calculator, Image } from 'lucide-react';
 import { agentsApi } from '../../api/agents.api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 
@@ -13,7 +13,8 @@ const DETAILS = {
   generador_multimedia: { category: 'Reportes', path: '/agentes/pulso-sereno', icon: Image },
   asistente_soporte: { category: 'Asistencia', path: '/agentes/asistente-soporte', icon: Sparkles },
   cumplimiento: { category: 'Fiscal', path: '/agentes/cumplimiento', icon: ShieldCheck },
-  asistente_contable: { category: 'Análisis', path: '/agentes/asistente-contable', icon: Calculator }
+  asistente_contable: { category: 'Análisis', path: '/agentes/asistente-contable', icon: Calculator },
+  mapeo_csv: { category: 'Análisis', path: '/agentes/mapa-csv', icon: FileSpreadsheet }
 };
 const ROLE_LABELS = {
   admin_maestro: 'Administrador maestro',

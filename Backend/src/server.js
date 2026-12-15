@@ -69,8 +69,20 @@ const authLimiter = rateLimit({
   legacyHeaders: false,
   message: { mensaje: 'Demasiados intentos. Intente más tarde.' },
 });
+const recoveryLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { mensaje: 'Demasiadas solicitudes de recuperación. Intente más tarde.' },
+});
 app.use('/api/v1/auth/login', authLimiter);
-app.use('/api/v1/auth/forgot-password', authLimiter);
+app.use([
+  '/api/v1/auth/forgot-password',
+  '/api/v1/auth/reset-password',
+  '/api/auth/forgot-password',
+  '/api/auth/reset-password',
+], recoveryLimiter);
 app.use('/api/v1/auth/register', authLimiter);
 app.use('/api/v1/auth/oauth/google', authLimiter);
 

@@ -6,12 +6,12 @@ const { tieneConsentimientoIa } = require('./consentimiento');
 function resumirHechos(codigo, salida) {
   switch (codigo) {
     case 'breidy': {
-      const agenteDelegado = salida.respuesta?.agente;
+      const agenteDelegado = salida.delegacion;
       return {
         intencion: salida.intencion,
-        agente_delegado: salida.delegacion,
+        agente_delegado: agenteDelegado || null,
         resultado: agenteDelegado
-          ? resumirHechos(agenteDelegado, salida.respuesta.respuesta)
+          ? resumirHechos(agenteDelegado, salida.respuesta)
           : { mensaje: salida.mensaje },
       };
     }

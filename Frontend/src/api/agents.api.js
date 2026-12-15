@@ -2,11 +2,12 @@
 import httpClient from './httpClient.js';
 
 export const agentsApi = {
-  list: () => httpClient.get('/agents').then((value) => value.data || value),
-  run: (code, parameters, action = 'responder') => httpClient.post('/agents/ejecutar', {
+  list: () => httpClient.get('/agentes').then((value) => value.data || value),
+  run: (code, parameters, action = 'responder') => httpClient.post('/agentes/ejecutar', {
     agente: code,
     accion: action,
     parametros: parameters
   }).then((value) => value.data || value),
-  executions: (code, params) => httpClient.get(`/agents/${code}/executions`, { params }).then((value) => value.data || value)
+  executions: (code, params) => httpClient.get(`/agentes/${code}/ejecuciones`, { params }).then((value) => value.data || value),
+  allExecutions: (params) => httpClient.get('/agentes/ejecuciones', { params }).then((value) => value.data || value)
 };

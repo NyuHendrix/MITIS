@@ -121,4 +121,31 @@ describe('Redacción de respuestas de agentes', () => {
       aviso: 'Revise cada asignación.',
     });
   });
+
+  test('resume los hechos del agente delegado por Breidy', async () => {
+    db.query.mockResolvedValue({ rows: [{ id: 'consent-id' }] });
+
+    await agentResponder.generar('breidy', 'interpretar', {
+      agente: 'breidy',
+      intencion: 'resumen',
+      delegacion: 'analista_reportes',
+      respuesta: {
+        periodo: { desde: '2026-01-01', hasta: '2026-01-31' },
+        totales: { ingresos: 100, cantidad_ventas: 2 },
+        desglose: [],
+        ia: { estado: 'no_configurada' },
+      },
+    }, { organizacionId: 'org-id', usuarioId: 'user-id' });
+
+    const payload = JSON.parse(chatCompletion.mock.calls[0][0][1].content);
+    expect(payload.hechos).toEqual({
+      intencion: 'resumen',
+      agente_delegado: 'analista_reportes',
+      resultado: {
+        periodo: { desde: '2026-01-01', hasta: '2026-01-31' },
+        totales: { ingresos: 100, cantidad_ventas: 2 },
+        desglose: [],
+      },
+    });
+  });
 });

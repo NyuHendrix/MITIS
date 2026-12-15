@@ -451,6 +451,7 @@ describe('API routes', () => {
 
   test('registers a new organization and records required and optional consents atomically', async () => {
     db.getClient.mockResolvedValue(registrationClient);
+    db.query.mockResolvedValue({ rows: [{ id: 'opaque-session-id' }] });
     registrationClient.query.mockImplementation((query) => {
       if (query.includes('SELECT id_rol FROM roles')) return { rows: [{ id_rol: 1 }] };
       if (query.includes('INSERT INTO organizaciones')) {
@@ -479,6 +480,7 @@ describe('API routes', () => {
       });
 
     expect(response.status).toBe(201);
+    expect(response.headers['set-cookie'][0]).toContain('mitis-session=opaque-session-id');
     expect(response.body.user).toMatchObject({
       id: userId,
       email: 'new@example.com',
