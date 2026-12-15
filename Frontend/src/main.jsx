@@ -35,17 +35,17 @@ try {
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>
-      <LocaleProvider>
-        <AccessibilityProvider>
-          <AuthProvider>
+      <AuthProvider>
+        <LocaleProvider>
+          <AccessibilityProvider>
             <ConsentProvider>
               <ToastProvider>
                 <App />
               </ToastProvider>
             </ConsentProvider>
-          </AuthProvider>
-        </AccessibilityProvider>
-      </LocaleProvider>
+          </AccessibilityProvider>
+        </LocaleProvider>
+      </AuthProvider>
     </ErrorBoundary>
   </React.StrictMode>
 );

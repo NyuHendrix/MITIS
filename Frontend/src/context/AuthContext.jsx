@@ -120,10 +120,17 @@ export function AuthProvider({ children }) {
     announceAuthSessionChange();
   }, []);
 
+  const updateProfile = useCallback(async (payload) => {
+    const currentUser = getResponseUser(await authApi.updateProfile(payload));
+    session.setUser(currentUser);
+    setUser(currentUser);
+    return currentUser;
+  }, []);
+
   const value = useMemo(() => ({
-    user, role: user?.role, booting, login, register, logout,
+    user, role: user?.role, booting, login, register, logout, updateProfile, refreshSession,
     isAuthenticated: Boolean(user)
-  }), [user, booting, login, register, logout]);
+  }), [user, booting, login, register, logout, updateProfile, refreshSession]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

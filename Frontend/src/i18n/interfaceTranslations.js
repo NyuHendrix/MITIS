@@ -79,7 +79,6 @@ const phrases = {
   'Procesando': { en: 'Processing', fr: 'Traitement', zh: '处理中', pt: 'Processando', ar: 'قيد المعالجة' },
   'Fecha': { en: 'Date', fr: 'Date', zh: '日期', pt: 'Data', ar: 'التاريخ' },
   'Estado': { en: 'Status', fr: 'Statut', zh: '状态', pt: 'Status', ar: 'الحالة' },
-  'Acciones': { en: 'Actions', fr: 'Actions', zh: '操作', pt: 'Ações', ar: 'الإجراءات' },
   'Descripción': { en: 'Description', fr: 'Description', zh: '描述', pt: 'Descrição', ar: 'الوصف' },
   'Monto': { en: 'Amount', fr: 'Montant', zh: '金额', pt: 'Valor', ar: 'المبلغ' },
   'Total': { en: 'Total', fr: 'Total', zh: '总计', pt: 'Total', ar: 'الإجمالي' },

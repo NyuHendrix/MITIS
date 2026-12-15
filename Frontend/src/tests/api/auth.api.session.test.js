@@ -66,6 +66,7 @@ describe('authApi cookie-backed session', () => {
     expect(mocks.httpClient.post).toHaveBeenCalledWith('/auth/register', {
       email: 'owner@example.test',
       password: 'secure-password',
+      fullName: 'Owner Name',
       organization: 'Owner Business',
       taxId: '',
       termsAccepted: true,

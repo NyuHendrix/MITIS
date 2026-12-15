@@ -18,6 +18,104 @@ const saleSchema = Joi.object({
   precio_total: Joi.number().min(0).precision(2).required(),
   origen: Joi.string().valid('csv', 'manual', 'api').required(),
 });
+const csvImportSchema = Joi.object({
+  archivo: Joi.string().trim().min(1).max(255).required(),
+  ventas: Joi.array().items(Joi.object({
+    producto: Joi.string().trim().min(1).max(200).required(),
+    fecha: Joi.date().iso().allow(null).default(null),
+    cantidad: Joi.number().integer().min(1).max(1000000).required(),
+    precio_total: Joi.number().min(0).precision(2).required(),
+  }).unknown(false)).min(1).max(1000).required(),
+}).unknown(false);
+
+function normalizeProductName(name) {
+  return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+}
+
+async function importCsvSales(req, res) {
+  const client = await db.getClient();
+  try {
+    await client.query('BEGIN');
+    const cargaResult = await client.query(
+      `INSERT INTO cargas_csv (organizacion_id, usuario_id, archivo, filas_validas, estado)
+       VALUES ($1, $2, $3, $4, 'procesada')
+       RETURNING id`,
+      [req.usuario.organizacion_id, req.usuario.id, req.body.archivo, req.body.ventas.length]
+    );
+    const cargaId = cargaResult.rows[0].id;
+    const productResult = await client.query(
+      `SELECT id, nombre, precio_unitario, costo_unitario
+       FROM productos
+       WHERE organizacion_id = $1`,
+      [req.usuario.organizacion_id]
+    );
+    const productsByName = new Map(
+      productResult.rows.map((product) => [normalizeProductName(product.nombre), product])
+    );
+    const sales = [];
+    let productsCreated = 0;
+
+    for (const sale of req.body.ventas) {
+      const productName = sale.producto.trim();
+      const key = normalizeProductName(productName);
+      let product = productsByName.get(key);
+      if (!product) {
+        const unitPrice = sale.precio_total / sale.cantidad;
+        const created = await client.query(
+          `INSERT INTO productos (organizacion_id, nombre, precio_unitario, costo_unitario)
+           VALUES ($1, $2, $3, NULL)
+           RETURNING id, nombre, precio_unitario, costo_unitario`,
+          [req.usuario.organizacion_id, productName, unitPrice]
+        );
+        product = created.rows[0];
+        productsByName.set(key, product);
+        productsCreated += 1;
+      }
+      sales.push({ ...sale, producto_id: product.id, costo_unitario: product.costo_unitario });
+    }
+
+    for (let offset = 0; offset < sales.length; offset += 200) {
+      const batch = sales.slice(offset, offset + 200);
+      const values = [];
+      const tuples = batch.map((sale, index) => {
+        const parameter = index * 9;
+        values.push(
+          req.usuario.organizacion_id,
+          cargaId,
+          sale.producto_id,
+          req.usuario.id,
+          sale.fecha,
+          sale.cantidad,
+          sale.precio_total / sale.cantidad,
+          sale.costo_unitario,
+          sale.precio_total
+        );
+        return `($${parameter + 1}, $${parameter + 2}, $${parameter + 3}, $${parameter + 4},
+                 COALESCE($${parameter + 5}::date, CURRENT_DATE), $${parameter + 6}, $${parameter + 7},
+                 $${parameter + 8}, $${parameter + 9}, 'csv')`;
+      });
+      await client.query(
+        `INSERT INTO ventas
+          (organizacion_id, carga_id, producto_id, usuario_id, fecha, cantidad,
+           precio_unitario, costo_unitario, precio_total, origen)
+         VALUES ${tuples.join(', ')}`,
+        values
+      );
+    }
+
+    await client.query('COMMIT');
+    return res.status(201).json({
+      cargaId,
+      filasImportadas: sales.length,
+      productosCreados: productsCreated,
+    });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
 
 function validateId(req, res, next) {
   const { error } = uuidSchema.validate(req.params.id);
@@ -51,6 +149,14 @@ router.get('/', verifyJWT, rbac(...readRoles), async (req, res) => {
   });
   return res.json(rows);
 });
+
+router.post(
+  '/importar-csv',
+  verifyJWT,
+  rbac('admin', 'vendedor'),
+  validate(csvImportSchema),
+  importCsvSales
+);
 
 router.get('/:id', verifyJWT, rbac(...readRoles), validateId, async (req, res) => {
   const { rows } = await db.query(

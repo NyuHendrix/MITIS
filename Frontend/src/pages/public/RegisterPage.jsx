@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Building2, Check, ExternalLink, Eye, EyeOff, FileText, Mail, ShieldCheck, UserRound } from 'lucide-react';
 import { authApi } from '../../api/auth.api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -7,6 +7,7 @@ import AuthFooter from '../../components/auth/AuthFooter.jsx';
 import { clearAuthDraft, readAuthDraft, writeAuthDraft } from '../../utils/authDraftStorage.js';
 import { beginGoogleOAuth, clearSupabaseOAuthSession, getSupabaseClient } from '../../services/supabaseAuth.js';
 import { announceAuthSessionChange } from '../../utils/authSessionSync.js';
+import { PLANS } from '../../data/landingData.js';
 
 const REGISTER_DRAFT = 'register';
 
@@ -37,6 +38,7 @@ function getRegistrationDraft() {
 
 export default function RegisterPage() {
   const { register } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const googleCallback = searchParams.get('oauth') === 'google';
@@ -47,6 +49,9 @@ export default function RegisterPage() {
   const [googlePending, setGooglePending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [form, setForm] = useState(initialDraft.form);
+  const planSlug = location.state?.plan || searchParams.get('plan') || 'esencial';
+  const selectedPlan = PLANS.find((plan) => plan.slug === planSlug) || PLANS[0];
+  const billingCycle = (location.state?.cycle || searchParams.get('ciclo')) === 'anual' ? 'anual' : 'mensual';
 
   const strength = [
     form.password.length >= 8,
@@ -121,8 +126,11 @@ export default function RegisterPage() {
 
         await authApi.googleRegister({
           accessToken: data.session.access_token,
+          fullName: form.fullName,
           organization: form.organization,
           taxId: form.taxId,
+          plan: selectedPlan.slug,
+          billingCycle,
           termsAccepted: form.terms,
           privacyAccepted: form.privacy,
           aiRecommendations: form.ai,
@@ -139,7 +147,7 @@ export default function RegisterPage() {
         return;
       }
 
-      await register(form);
+      await register({ ...form, plan: selectedPlan.slug, billingCycle });
       clearAuthDraft(REGISTER_DRAFT);
       navigate('/panel/cliente', { replace: true });
     } catch (caught) {
@@ -170,6 +178,11 @@ export default function RegisterPage() {
               <span className="auth-eyebrow">COMIENZA CON CALMA</span>
               <h1>Crea tu espacio de trabajo sereno</h1>
               <p className="auth-lead">{googlePending ? 'Tu identidad ya fue verificada con Google.' : 'Primero tus datos de acceso.'}</p>
+              <div className="auth-plan-selection">
+                <span>Plan seleccionado</span>
+                <strong>{selectedPlan.name} · {billingCycle === 'anual' ? 'Anual' : 'Mensual'}</strong>
+                <Link to="/planes">Cambiar plan</Link>
+              </div>
               <label><span>Nombre completo</span><div className="auth-field-control"><UserRound size={17} /><input value={form.fullName} onChange={(e) => update('fullName', e.target.value)} placeholder="Ana Vargas" /></div></label>
               <label><span>Correo profesional</span><div className="auth-field-control"><Mail size={17} /><input type="email" value={form.email} onChange={(e) => update('email', e.target.value)} placeholder="ana@cafecentral.cr" readOnly={googlePending} /></div></label>
               {!googlePending && (

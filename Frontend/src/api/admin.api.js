@@ -9,5 +9,9 @@ export const adminApi = {
   },
   dataRequests: {
     list: (params) => httpClient.get('/admin/data-requests', { params }).then((value) => value.data || value)
-  }
+  },
+  tokenRequests: {
+    list: () => httpClient.get('/admin/ai/token-requests').then((value) => value.data || value),
+    review: (id, payload) => httpClient.patch(`/admin/ai/token-requests/${id}`, payload).then((value) => value.data || value)
+  },
 };

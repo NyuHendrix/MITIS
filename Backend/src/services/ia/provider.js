@@ -1,5 +1,7 @@
 const env = require('../../config/env');
 const { PROVEEDORES, normalizarProveedor } = require('../../config/proveedoresIa');
+const entitlements = require('./entitlements');
+const { getContext } = require('./requestContext');
 
 const TIMEOUT_MS = 30000;
 
@@ -20,15 +22,20 @@ function resolverProveedor(opciones = {}) {
 function claveProveedor(nombre) {
   if (env.aiKeys && env.aiKeys[nombre]) return env.aiKeys[nombre];
   if (normalizarProveedor(env.aiProvider) === nombre && env.aiApiKey) return env.aiApiKey;
-  return env.aiApiKey || '';
+  return '';
 }
 
 function modeloChat(nombre, opciones = {}) {
-  return opciones.modelo || env.aiModel || PROVEEDORES[nombre].modeloDefault;
+  return opciones.modelo
+    || env.aiModels?.[nombre]
+    || (nombre === env.aiProvider ? env.aiModel : '')
+    || PROVEEDORES[nombre].modeloDefault;
 }
 
 function modeloCapacidad(nombre, tipo, opciones = {}) {
-  const variable = tipo === 'vision' ? env.aiVisionModel : env.aiImageModel;
+  const variable = tipo === 'vision'
+    ? (env.aiVisionModels?.[nombre] || (nombre === env.aiProvider ? env.aiVisionModel : ''))
+    : env.aiImageModel;
   const predeterminado = tipo === 'vision'
     ? PROVEEDORES[nombre].modeloVision
     : PROVEEDORES[nombre].modeloImagen;
@@ -42,12 +49,18 @@ async function solicitar(nombre, ruta, body, opciones = {}) {
     throw crearErrorProveedor(`Falta la clave de API para el proveedor ${nombre}.`, 503);
   }
 
+  const headers = {
+    'Content-Type': 'application/json',
+  };
+  if (nombre === 'anthropic') {
+    headers['x-api-key'] = apiKey;
+    headers['anthropic-version'] = '2023-06-01';
+  } else {
+    headers.Authorization = `Bearer ${apiKey}`;
+  }
   const response = await fetch(`${proveedor.baseUrl}${ruta}`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
+    headers,
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
@@ -57,6 +70,63 @@ async function solicitar(nombre, ruta, body, opciones = {}) {
   }
 
   return response.json();
+}
+
+async function proveedorParaSolicitud(opciones = {}) {
+  if (opciones.proveedor) return resolverProveedor(opciones);
+  const context = getContext();
+  if (!context || context.rol === 'admin_maestro') return resolverProveedor(opciones);
+  return entitlements.resolveProvider(context.organizacionId, env.aiProvider, env.aiKeys);
+}
+
+function estimarTokensEntrada(messages) {
+  let caracteres = 0;
+  let imagenes = 0;
+  const leer = (contenido) => {
+    if (typeof contenido === 'string') {
+      caracteres += contenido.length;
+      return;
+    }
+    if (!Array.isArray(contenido)) return;
+    contenido.forEach((parte) => {
+      if (typeof parte === 'string') {
+        caracteres += parte.length;
+      } else if (parte?.type === 'image_url' || parte?.type === 'image') {
+        imagenes += 1;
+      } else if (parte?.text) {
+        caracteres += String(parte.text).length;
+      }
+    });
+  };
+  messages.forEach((message) => leer(message.content));
+  return Math.max(1, Math.ceil(caracteres / 2) + (imagenes * 1024));
+}
+
+function usageTokens(data) {
+  const usage = data?.usage;
+  if (!usage) return null;
+  const input = Number(usage.input_tokens ?? usage.prompt_tokens ?? 0);
+  const output = Number(usage.output_tokens ?? usage.completion_tokens ?? 0);
+  const total = Number(usage.total_tokens ?? input + output);
+  return Number.isFinite(total) && total > 0 ? total : null;
+}
+
+async function solicitudConCuota(provider, messages, maxTokens, request) {
+  const reservation = await entitlements.reserveTokens(
+    provider,
+    estimarTokensEntrada(messages) + maxTokens
+  );
+  let data;
+  try {
+    data = await request();
+  } catch (error) {
+    await entitlements.releaseTokens(reservation);
+    throw error;
+  }
+  if (reservation) {
+    await entitlements.settleTokens(reservation, usageTokens(data) || reservation.reservedTokens);
+  }
+  return data;
 }
 
 function extraerTexto(content) {
@@ -70,17 +140,37 @@ function extraerTexto(content) {
   return '';
 }
 
-async function chatCompletion(messages, opciones = {}) {
-  const nombre = resolverProveedor(opciones);
-  const body = {
-    model: modeloChat(nombre, opciones),
-    messages,
-    temperature: opciones.temperature ?? 0.2,
-    max_tokens: opciones.maxTokens ?? 512,
+function anthropicMessages(messages) {
+  const system = messages
+    .filter((message) => message.role === 'system')
+    .map((message) => String(message.content || ''))
+    .join('\n');
+  return {
+    ...(system ? { system } : {}),
+    messages: messages
+      .filter((message) => message.role !== 'system')
+      .map((message) => ({
+        role: message.role === 'assistant' ? 'assistant' : 'user',
+        content: message.content,
+      })),
   };
+}
 
-  const data = await solicitar(nombre, '/chat/completions', body, { apiKey: opciones.apiKey });
-  const content = extraerTexto(data.choices?.[0]?.message?.content);
+async function chatCompletion(messages, opciones = {}) {
+  const nombre = await proveedorParaSolicitud(opciones);
+  const maxTokens = opciones.maxTokens ?? 512;
+  const body = nombre === 'anthropic'
+    ? { model: modeloChat(nombre, opciones), ...anthropicMessages(messages), max_tokens: maxTokens, temperature: opciones.temperature ?? 0.2 }
+    : { model: modeloChat(nombre, opciones), messages, temperature: opciones.temperature ?? 0.2, max_tokens: maxTokens };
+  const data = await solicitudConCuota(nombre, messages, maxTokens, () => solicitar(
+    nombre,
+    nombre === 'anthropic' ? '/messages' : '/chat/completions',
+    body,
+    { apiKey: opciones.apiKey }
+  ));
+  const content = nombre === 'anthropic'
+    ? extraerTexto(data.content)
+    : extraerTexto(data.choices?.[0]?.message?.content);
   if (!content) {
     throw new Error('El proveedor de IA devolvió una respuesta vacía o inválida.');
   }
@@ -102,9 +192,9 @@ function construirMensajeVision(prompt, imagenes = []) {
   ];
 }
 
-function disponibleVision(opciones = {}) {
+async function disponibleVision(opciones = {}) {
   try {
-    const nombre = resolverProveedor(opciones);
+    const nombre = await proveedorParaSolicitud(opciones);
     return Boolean(modeloCapacidad(nombre, 'vision', opciones) && claveProveedor(nombre));
   } catch {
     return false;
@@ -112,7 +202,7 @@ function disponibleVision(opciones = {}) {
 }
 
 async function visionCompletion({ prompt, imagenes = [], ...opciones } = {}) {
-  const nombre = resolverProveedor(opciones);
+  const nombre = await proveedorParaSolicitud(opciones);
   const modelo = modeloCapacidad(nombre, 'vision', opciones);
   if (!modelo) {
     throw crearErrorProveedor(
@@ -121,23 +211,50 @@ async function visionCompletion({ prompt, imagenes = [], ...opciones } = {}) {
     );
   }
 
-  const data = await solicitar(nombre, '/chat/completions', {
-    model: modelo,
-    messages: construirMensajeVision(prompt, imagenes),
-    temperature: opciones.temperature ?? 0.1,
-    max_tokens: opciones.maxTokens ?? 1200,
-  }, { apiKey: opciones.apiKey });
+  const messages = construirMensajeVision(prompt, imagenes);
+  const maxTokens = opciones.maxTokens ?? 1200;
+  const anthropicContent = [
+    { type: 'text', text: prompt },
+    ...imagenes.map((imagen) => ({
+      type: 'image',
+      source: {
+        type: 'base64',
+        media_type: imagen.tipo || 'image/jpeg',
+        data: imagen.base64,
+      },
+    })),
+  ];
+  const data = await solicitudConCuota(nombre, messages, maxTokens, () => solicitar(
+    nombre,
+    nombre === 'anthropic' ? '/messages' : '/chat/completions',
+    nombre === 'anthropic'
+      ? {
+        model: modelo,
+        messages: [{ role: 'user', content: anthropicContent }],
+        max_tokens: maxTokens,
+        temperature: opciones.temperature ?? 0.1,
+      }
+      : {
+        model: modelo,
+        messages,
+        temperature: opciones.temperature ?? 0.1,
+        max_tokens: maxTokens,
+      },
+    { apiKey: opciones.apiKey }
+  ));
 
-  const content = extraerTexto(data.choices?.[0]?.message?.content);
+  const content = nombre === 'anthropic'
+    ? extraerTexto(data.content)
+    : extraerTexto(data.choices?.[0]?.message?.content);
   if (!content) {
     throw new Error('El proveedor de IA devolvió una respuesta vacía o inválida.');
   }
   return content;
 }
 
-function disponibleImagen(opciones = {}) {
+async function disponibleImagen(opciones = {}) {
   try {
-    const nombre = resolverProveedor(opciones);
+    const nombre = await proveedorParaSolicitud(opciones);
     return Boolean(modeloCapacidad(nombre, 'imagen', opciones) && claveProveedor(nombre));
   } catch {
     return false;
@@ -145,7 +262,7 @@ function disponibleImagen(opciones = {}) {
 }
 
 async function generarImagen(prompt, opciones = {}) {
-  const nombre = resolverProveedor(opciones);
+  const nombre = await proveedorParaSolicitud(opciones);
   const modelo = modeloCapacidad(nombre, 'imagen', opciones);
   if (!modelo) {
     throw crearErrorProveedor(
@@ -154,13 +271,19 @@ async function generarImagen(prompt, opciones = {}) {
     );
   }
 
-  const data = await solicitar(nombre, '/images/generations', {
+  const body = {
     model: modelo,
     prompt,
     n: 1,
     size: opciones.size || '1024x1024',
     response_format: 'b64_json',
-  }, { apiKey: opciones.apiKey });
+  };
+  const data = await solicitudConCuota(nombre, [{ role: 'user', content: prompt }], 1000, () => solicitar(
+    nombre,
+    '/images/generations',
+    body,
+    { apiKey: opciones.apiKey }
+  ));
 
   const primera = data.data?.[0];
   if (!primera || (!primera.b64_json && !primera.url)) {

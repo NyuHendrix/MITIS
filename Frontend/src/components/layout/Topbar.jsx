@@ -120,8 +120,8 @@ export default function Topbar() {
           </button>
           <button className="mitis-icon-button" aria-label="Notificaciones"><Bell size={18} /></button>
           <div className="mitis-profile">
-            <span className="mitis-avatar">{user?.fullName?.slice(0, 1).toUpperCase() || 'M'}</span>
-            <span><strong>{user?.fullName || 'Moisés Navarro'}</strong><small>{ROLE_LABELS[user?.role] || 'Administrador'}</small></span>
+            <span className="mitis-avatar">{user?.fullName?.trim()?.slice(0, 1).toUpperCase() || user?.email?.slice(0, 1).toUpperCase() || 'U'}</span>
+            <span><strong>{user?.fullName || user?.email || 'Usuario'}</strong><small>{ROLE_LABELS[user?.role] || 'Cuenta'}</small></span>
           </div>
         </div>
       </header>

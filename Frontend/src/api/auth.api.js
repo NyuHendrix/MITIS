@@ -34,8 +34,11 @@ export const authApi = {
     return httpClient.post('/auth/register', {
       email: payload.email,
       password: payload.password,
+      fullName: payload.fullName,
       organization: payload.organization,
       taxId: payload.taxId,
+      plan: payload.plan,
+      billingCycle: payload.billingCycle,
       termsAccepted: payload.terms,
       privacyAccepted: payload.privacy,
       aiRecommendations: payload.ai,
@@ -43,7 +46,18 @@ export const authApi = {
     });
   },
   googleLogin: (accessToken) => httpClient.post('/auth/oauth/google', { accessToken }),
-  googleRegister: (payload) => httpClient.post('/auth/oauth/google/register', payload),
+  googleRegister: (payload) => httpClient.post('/auth/oauth/google/register', {
+    ...payload,
+    plan: payload.plan,
+    billingCycle: payload.billingCycle
+  }),
+  updateProfile: (payload) => httpClient.patch('/auth/profile', payload),
+  requestEmailChange: (payload) => httpClient.post('/auth/profile/email', payload),
+  confirmEmail: (token) => httpClient.post('/auth/confirm-email', { token }),
+  changePassword: (payload) => httpClient.post('/auth/profile/password', payload),
+  createAvatarUploadUrl: (payload) => httpClient.post('/auth/profile/avatar-upload-url', payload),
+  saveAvatar: (path) => httpClient.post('/auth/profile/avatar', { path }),
+  avatarUrl: () => httpClient.get('/auth/profile/avatar'),
   forgotPassword: (payload) => env.useMocks ? delay().then(() => ({ ok: true })) : httpClient.post('/auth/forgot-password', payload),
   resetPassword: (payload) => env.useMocks ? delay().then(() => ({ ok: true })) : httpClient.post('/auth/reset-password', payload),
   me: async () => {

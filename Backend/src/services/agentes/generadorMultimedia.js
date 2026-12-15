@@ -49,7 +49,7 @@ async function ejecutar(contexto) {
     return resultado;
   }
 
-  if (!disponibleImagen()) {
+  if (!await disponibleImagen()) {
     return {
       ...resultado,
       estado: 'imagen_no_disponible',

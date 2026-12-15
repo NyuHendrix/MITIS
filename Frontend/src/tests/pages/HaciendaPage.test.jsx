@@ -37,37 +37,18 @@ import HaciendaPage from '../../pages/integrations/HaciendaPage.jsx';
 describe('HaciendaPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    integrationsApi.currencyRates.mockResolvedValue({
-      baseCode: 'USD',
-      rates: { USD: 1, CRC: 500, EUR: 0.9 },
-      updatedAt: '2026-12-10T00:00:00Z',
-      stale: false
-    });
   });
 
-  test('presenta el convertidor universal y carga las tasas de mercado', async () => {
+  test('presenta el diseño de consultas de Hacienda', () => {
     render(<HaciendaPage />);
-
-    expect(screen.getByRole('heading', { name: 'Tu dinero, en cualquier moneda.' })).toBeInTheDocument();
-    expect(await screen.findByText('3', { exact: true })).toBeInTheDocument();
-    expect(integrationsApi.currencyRates).toHaveBeenCalledWith('USD', false);
-  });
-
-  test('incluye la calculadora y bloquea divisiones entre cero', async () => {
-    render(<HaciendaPage />);
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Calculadora' }));
-    fireEvent.change(screen.getByLabelText('Primer valor'), { target: { value: '12' } });
-    fireEvent.change(screen.getByLabelText('Segundo valor'), { target: { value: '0' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Calcular resultado' }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('No es posible dividir entre cero.');
+    expect(screen.getByRole('heading', { name: 'Consultas de Hacienda' })).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Servicios disponibles' })).getAllByRole('button')).toHaveLength(6);
+    expect(screen.queryByRole('heading', { name: 'Centro financiero' })).not.toBeInTheDocument();
   });
 
   test('mantiene disponibles las consultas de Hacienda', () => {
     render(<HaciendaPage />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Consultas Hacienda' }));
     expect(within(screen.getByRole('group', { name: 'Servicios disponibles' })).getAllByRole('button')).toHaveLength(6);
     expect(screen.getByRole('heading', { name: 'Consultas de Hacienda' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Contribuyente' })).toHaveAttribute('aria-pressed', 'true');
@@ -77,7 +58,6 @@ describe('HaciendaPage', () => {
     integrationsApi.dollarRate.mockResolvedValue({ compra: 500, venta: 510 });
     render(<HaciendaPage />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Consultas Hacienda' }));
     fireEvent.click(screen.getByRole('button', { name: 'Dólar' }));
     fireEvent.click(screen.getByRole('button', { name: 'Consultar servicio' }));
 
@@ -89,7 +69,6 @@ describe('HaciendaPage', () => {
     integrationsApi.cabys.mockResolvedValue({ descripcion: 'Servicio de prueba' });
     render(<HaciendaPage />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Consultas Hacienda' }));
     fireEvent.click(screen.getByRole('button', { name: 'Catálogo CABYS' }));
     fireEvent.change(screen.getByLabelText('Buscar por'), { target: { value: 'codigo' } });
     fireEvent.change(screen.getByLabelText('Código CABYS'), { target: { value: '2132100000100' } });

@@ -126,6 +126,51 @@ describe('Agentes API', () => {
     expect(db.query.mock.calls[0][0]).toContain('SELECT estado_suscripcion');
   });
 
+  test('muestra consumo y límites usando la organización de la sesión', async () => {
+    db.query.mockImplementation(async (sql) => {
+      if (sql.includes('SELECT estado_suscripcion')) return { rows: [{ estado_suscripcion: 'active' }] };
+      return { rows: [{
+        plan_codigo: 'esencial',
+        plan_nombre: 'Esencial',
+        proveedor: 'openai',
+        tokens_mensuales: '100000',
+        tokens_utilizados: '1250',
+        tokens_reservados: '100',
+        tokens_extra: '0',
+        activo: true,
+        seleccionado: false,
+      }] };
+    });
+
+    const response = await request(app)
+      .get('/api/v1/agentes/consumo')
+      .set('Authorization', `Bearer ${token('vendedor')}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.plan).toEqual({ codigo: 'esencial', nombre: 'Esencial' });
+    expect(response.body.proveedores[0]).toMatchObject({
+      proveedor: 'openai',
+      limiteMensual: 100000,
+      tokensUtilizados: 1250,
+      tokensReservados: 100,
+      tokensDisponibles: 98650,
+    });
+    expect(db.query.mock.calls[1][1]).toEqual([organizacionId]);
+    expect(db.query.mock.calls[1][0]).toContain('WHERE o.id = $1');
+  });
+
+  test('bloquea en el servidor a colaboradores que intentan cambiar los modelos de la empresa', async () => {
+    db.query.mockResolvedValue({ rows: [{ estado_suscripcion: 'active' }] });
+
+    const response = await request(app)
+      .patch('/api/v1/agentes/modelos/openai')
+      .set('Authorization', `Bearer ${token('analista')}`)
+      .send({ activo: false });
+
+    expect(response.status).toBe(403);
+    expect(db.query).toHaveBeenCalledTimes(1);
+  });
+
   test('rechaza roles no autorizados y registra el intento', async () => {
     db.query.mockImplementation(async (sql) => {
       if (sql.includes('SELECT estado_suscripcion')) return { rows: [{ estado_suscripcion: 'active' }] };

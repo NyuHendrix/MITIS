@@ -15,6 +15,8 @@ if (!/^postgres(?:ql)?:\/\//i.test(process.env.DATABASE_URL)) {
 }
 
 const aiKeys = {
+  anthropic: process.env.ANTHROPIC_API_KEY,
+  openai: process.env.OPENAI_API_KEY,
   kimi: process.env.KIMI_API_KEY,
   groq: process.env.GROQ_API_KEY,
   openrouter: process.env.OPENROUTER_API_KEY,
@@ -31,6 +33,19 @@ const aiApiKey = aiKeys[aiProvider] || process.env.AI_API_KEY || '';
 const aiModel = (aiProvider === 'kimi' && process.env.KIMI_MODEL)
   || process.env.AI_MODEL
   || (aiProvider === 'kimi' ? 'kimi-k3.1-pro' : '');
+const aiModels = {
+  anthropic: process.env.ANTHROPIC_MODEL,
+  openai: process.env.OPENAI_MODEL,
+  kimi: process.env.KIMI_MODEL,
+  groq: process.env.GROQ_MODEL,
+  openrouter: process.env.OPENROUTER_MODEL,
+  gemini: process.env.GEMINI_MODEL,
+};
+const aiVisionModels = {
+  anthropic: process.env.ANTHROPIC_VISION_MODEL,
+  openai: process.env.OPENAI_VISION_MODEL,
+  gemini: process.env.GEMINI_VISION_MODEL,
+};
 
 module.exports = {
   port: process.env.PORT || 3000,
@@ -41,6 +56,7 @@ module.exports = {
   dbSsl: process.env.DB_SSL === 'true',
   supabaseUrl: process.env.SUPABASE_URL,
   supabaseAnonKey: process.env.SUPABASE_ANON_KEY,
+  supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
   stripeSecretKey: process.env.STRIPE_SECRET_KEY,
   stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
   paypalClientId: process.env.PAYPAL_CLIENT_ID,
@@ -53,6 +69,8 @@ module.exports = {
   aiApiKey,
   aiKeys,
   aiModel,
+  aiModels,
+  aiVisionModels,
   aiVisionModel: process.env.AI_VISION_MODEL || '',
   aiImageModel: process.env.AI_IMAGE_MODEL || '',
   bccrEmail: process.env.BCCR_EMAIL,

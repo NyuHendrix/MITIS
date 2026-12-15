@@ -39,7 +39,8 @@ app.use(helmet({
   permissionsPolicy: {
     features: {
       camera: ["'none'"],
-      microphone: ["'none'"],
+      // El reconocimiento de voz se ejecuta en el navegador para el asistente.
+      microphone: ["'self'"],
       geolocation: ["'none'"],
       payment: ["'none'"],
     },

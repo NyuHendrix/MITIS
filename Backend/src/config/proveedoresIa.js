@@ -1,6 +1,22 @@
 const { LIMITES_IA } = require('./constants');
 
 const PROVEEDORES = {
+  anthropic: {
+    baseUrl: 'https://api.anthropic.com/v1',
+    modeloDefault: 'claude-3-5-haiku-latest',
+    modeloVision: 'claude-3-5-haiku-latest',
+    modeloImagen: null,
+    variableClave: 'ANTHROPIC_API_KEY',
+    alias: ['anthropic', 'claude'],
+  },
+  openai: {
+    baseUrl: 'https://api.openai.com/v1',
+    modeloDefault: 'gpt-4.1-mini',
+    modeloVision: 'gpt-4.1-mini',
+    modeloImagen: 'gpt-image-1',
+    variableClave: 'OPENAI_API_KEY',
+    alias: ['openai'],
+  },
   kimi: {
     baseUrl: 'https://api.moonshot.ai/v1',
     modeloDefault: 'kimi-k3.1-pro',
@@ -38,7 +54,7 @@ const PROVEEDORES = {
   },
 };
 
-const ORDEN_PREFERENCIA = ['kimi', 'groq', 'gemini', 'openrouter'];
+const ORDEN_PREFERENCIA = ['openai', 'kimi', 'groq', 'gemini', 'openrouter', 'anthropic'];
 
 function normalizarProveedor(valor) {
   if (!valor) return null;

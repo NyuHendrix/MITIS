@@ -118,9 +118,30 @@ describe('API routes', () => {
       activeAutomations: 1,
       totalAutomations: 2,
     });
-    expect(db.query.mock.calls[1][0]).toContain("r.codigo IN ('admin', 'pyme')");
+    expect(db.query.mock.calls[1][0]).toContain("r.codigo IN ('admin', 'pyme', 'vendedor')");
     expect(db.query.mock.calls[1][0]).toContain('JOIN public.usuarios AS u');
-    expect(db.query.mock.calls[1][1]).toEqual([organizationId]);
+    expect(db.query.mock.calls[1][1]).toEqual([organizationId, false]);
+  });
+
+  test('returns platform-wide admin metrics for the master administrator', async () => {
+    mockTenantQueries({
+      rows: [{
+        registered_companies: 8,
+        breidy_calls: 20,
+        csv_loads: 12,
+        active_automations: 4,
+        total_automations: 6,
+      }],
+    });
+
+    const response = await request(app)
+      .get('/api/v1/admin/summary')
+      .set('Authorization', `Bearer ${makeToken({ rol: 'admin_maestro' })}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.registeredCompanies).toBe(8);
+    expect(db.query.mock.calls[0][0]).toContain('$2::boolean OR b.organizacion_id = $1');
+    expect(db.query.mock.calls[0][1]).toEqual([organizationId, true]);
   });
 
   test('restricts platform registration metrics to admins', async () => {

@@ -27,6 +27,7 @@ describe('authApi.register', () => {
     expect(post).toHaveBeenCalledWith('/auth/register', {
       email: 'ana@example.com',
       password: 'strong-pass-123',
+      fullName: 'Ana Vargas',
       organization: 'Café Central',
       taxId: '',
       termsAccepted: true,
