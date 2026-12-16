@@ -74,7 +74,9 @@ export const authApi = {
       if (error.status !== 401) throw error;
     }
     if (env.supabaseUrl && env.supabaseAnonKey) {
-      const { error } = await getSupabaseClient().auth.signOut({ scope: 'local' });
+      // Cierre de sesión GLOBAL: revoca todos los refresh tokens del usuario
+      // para evitar sesiones huérfanas en otros dispositivos o pestañas.
+      const { error } = await getSupabaseClient().auth.signOut({ scope: 'global' });
       if (error) throw error;
     }
     return response || { mensaje: 'Sesión cerrada.' };

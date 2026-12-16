@@ -10,6 +10,11 @@ import { session } from '../utils/sessionStorage.js';
 import { setSessionExpiredHandler } from '../api/httpClient.js';
 import { normalizeRole } from '../utils/roles.js';
 import { announceAuthSessionChange, subscribeToAuthSessionChanges } from '../utils/authSessionSync.js';
+import {
+  subscribeToAuthStateChange,
+  unsubscribeFromAuthStateChange,
+  signOutGlobal
+} from '../services/supabaseAuth.js';
 
 export const AuthContext = createContext(null);
 
@@ -28,6 +33,34 @@ function getResponseUser(response) {
     throw new Error('El backend no devolvió un usuario válido.');
   }
   return { ...user, role: normalizeRole(user.role ?? user.rol) };
+}
+
+/**
+ * Claves de almacenamiento que se limpian al cerrar sesión.
+ * sessionStorage: perfil de usuario y sesión Supabase OAuth.
+ * localStorage: borradores de formulario, tema, bandera de cambio de sesión.
+ */
+const STORAGE_KEYS_TO_CLEAR = {
+  sessionStorage: ['mitis.user'],
+  localStorage: [
+    'mitis-auth-draft:login',
+    'mitis-auth-draft:register',
+    'mitis-theme',
+    'mitis-auth-session-change'
+  ]
+};
+
+function clearAllClientStorage() {
+  // Limpiar sessionStorage
+  STORAGE_KEYS_TO_CLEAR.sessionStorage.forEach((key) => {
+    try { sessionStorage.removeItem(key); } catch { /* ignorar si storage no disponible */ }
+  });
+  // Limpiar localStorage
+  STORAGE_KEYS_TO_CLEAR.localStorage.forEach((key) => {
+    try { localStorage.removeItem(key); } catch { /* ignorar si storage no disponible */ }
+  });
+  // Asegurar que el perfil de usuario quede eliminado
+  session.clear();
 }
 
 export function AuthProvider({ children }) {
@@ -87,6 +120,46 @@ export function AuthProvider({ children }) {
     };
   }, [handleUnauthorized, refreshSession]);
 
+  /**
+   * Escucha eventos de Supabase Auth para reaccionar globalmente:
+   * - SIGNED_OUT: limpia estado local y notifica el cambio.
+   * - TOKEN_REFRESHED: vuelve a sincronizar con el backend.
+   * - USER_UPDATED: actualiza los datos del usuario en memoria.
+   */
+  useEffect(() => {
+    const unsubscribeSupabase = subscribeToAuthStateChange((event, supabaseSession) => {
+      switch (event) {
+        case 'SIGNED_OUT': {
+          clearAllClientStorage();
+          sessionGeneration.current += 1;
+          setUser(null);
+          setBooting(false);
+          announceAuthSessionChange();
+          break;
+        }
+        case 'TOKEN_REFRESHED': {
+          refreshSession().catch((err) => {
+            console.error('No se pudo sincronizar tras TOKEN_REFRESHED.', err);
+          });
+          break;
+        }
+        case 'USER_UPDATED': {
+          refreshSession().catch((err) => {
+            console.error('No se pudo actualizar el perfil tras USER_UPDATED.', err);
+          });
+          break;
+        }
+        default:
+          break;
+      }
+    });
+
+    return () => {
+      unsubscribeSupabase();
+      unsubscribeFromAuthStateChange();
+    };
+  }, [refreshSession]);
+
   const login = useCallback(async (email, password) => {
     const body = getResponseBody(await authApi.login({ email, password }));
     const currentUser = getResponseUser(body);
@@ -112,10 +185,29 @@ export function AuthProvider({ children }) {
     return currentUser;
   }, []);
 
+  /**
+   * Cierra sesión de forma segura:
+   * 1. Llama al backend para invalidar la cookie HttpOnly.
+   * 2. Llama a Supabase con scope: 'global' para revocar todos los refresh tokens.
+   * 3. Limpia sessionStorage, localStorage y estado de React.
+   * 4. Anuncia el cambio para sincronizar pestañas abiertas.
+   */
   const logout = useCallback(async () => {
-    await authApi.logout();
+    try {
+      await authApi.logout(); // backend: invalida cookie + Supabase signOut({ scope: 'global' })
+    } catch (error) {
+      // Si el backend falla (ej. 401 porque ya expiró), igual proseguimos con la limpieza local.
+      console.warn('El backend respondió con error al cerrar sesión, limpiando localmente:', error?.message);
+    }
+    // Cierre global en Supabase por si el backend no alcanzó a ejecutarlo.
+    try {
+      await signOutGlobal();
+    } catch (supabaseError) {
+      console.warn('No se pudo cerrar sesión global en Supabase:', supabaseError?.message);
+    }
+
     sessionGeneration.current += 1;
-    session.clear();
+    clearAllClientStorage();
     setUser(null);
     announceAuthSessionChange();
   }, []);
