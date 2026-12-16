@@ -23,7 +23,7 @@
     "gsap": "^3.15.1",
     "lucide-react": "^1.84.0",
     "ogl": "^1.0.11",
-    "postcss": "^8.5.34",
+    "postcss": "^8.5.35",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.18.7",
