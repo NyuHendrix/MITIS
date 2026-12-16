@@ -16,9 +16,19 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Solo en pull_request: compara las dependencias que introduce el PR y
-  # bloquea el merge si aparecen vulnerabilidades altas o críticas
-  # (GobernanzaMitis.md: "las críticas y altas bloquean el merge").
+  # GobernanzaMitis.md: "las críticas y altas bloquean el merge".
+  # Solo en pull_request: audita las dependencias de producción que declara el
+  # lockfile del PR y bloquea el merge si hay vulnerabilidades altas o críticas.
+  #
+  # No se usa actions/dependency-review-action porque el repositorio tiene
+  # Dependency graph deshabilitado: la acción fallaba en todos los PR con
+  # "Dependency review is not supported on this repository" (o 403 Forbidden) y
+  # aun así sondeaba la API de dependency graph, dejando el CI en rojo.
+  # `npm run audit` es `npm audit --omit=dev --audit-level=high`, se resuelve
+  # contra el lockfile sin instalar paquetes y devuelve error si aparece una
+  # vulnerabilidad alta o crítica. Si se habilita Dependency graph
+  # (Settings > Security and analysis) se puede volver a usar
+  # actions/dependency-review-action con `fail-on-severity: high`.
   dependency-review:
     name: Revisión de dependencias (altas y críticas bloquean)
     if: github.event_name == 'pull_request'
@@ -28,9 +38,15 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4.9.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          fail-on-severity: high
+          node-version: 22
+      - name: Auditar dependencias de producción (Backend)
+        working-directory: Backend
+        run: npm run audit
+      - name: Auditar dependencias de producción (Frontend)
+        working-directory: Frontend
+        run: npm run audit
 
   backend:
     name: Backend (lint, pruebas, auditoría, SBOM)
