@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, Download, FileSpreadsheet, Sparkles, Uplo
 import { useAuth } from '../../context/AuthContext.jsx';
 import { uploadsApi } from '../../api/uploads.api.js';
 import {
+  DEFAULT_QUANTITY,
   getSalesColumnOptions,
   guessSalesMapping,
   parseCsvText,
@@ -12,7 +13,14 @@ import {
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_IMPORT_ROWS = 10000;
-const REQUIRED_COLUMNS = [['producto', 'Producto'], ['cantidad', 'Cantidad']];
+const REQUIRED_COLUMNS = [['producto', 'Producto o servicio']];
+const MAPPING_FIELDS = [
+  ['producto', 'Producto o servicio', 'Columna con el nombre del producto o servicio vendido.'],
+  ['cantidad', 'Cantidad', `Entero mayor que cero. Si no la asignas, cada fila cuenta como ${DEFAULT_QUANTITY} unidad.`],
+  ['total', 'Total de venta', 'Importe total de la venta, con impuestos.'],
+  ['precioUnitario', 'Precio unitario', 'Solo se usa cuando no asignas una columna de total.'],
+  ['fecha', 'Fecha (opcional)', 'Si falta o está vacía, se usará la fecha de la carga.']
+];
 
 export default function UploadCsvPage() {
   const { user } = useAuth();
@@ -102,7 +110,7 @@ export default function UploadCsvPage() {
 
   function canContinueFromMapping() {
     if (REQUIRED_COLUMNS.some(([field]) => mapping?.[field] < 0)) {
-      setError('Asigna las columnas de producto, cantidad y total o precio unitario.');
+      setError('Asigna la columna de producto o servicio.');
       return false;
     }
     if (mapping.total < 0 && mapping.precioUnitario < 0) {
@@ -144,7 +152,7 @@ export default function UploadCsvPage() {
           >
             {file ? <FileSpreadsheet size={28} /> : <Upload size={28} />}
             <strong>{file?.name || 'Selecciona un archivo CSV'}</strong>
-            <span>{csv ? `${csv.rows.length} filas · ${csv.headers.length} columnas` : 'Hasta 5 MB y 1.000 filas por carga'}</span>
+            <span>{csv ? `${csv.rows.length} filas · ${csv.headers.length} columnas` : 'Hasta 5 MB y 10.000 filas por carga'}</span>
             <small>Arrastra aquí el archivo o haz clic para seleccionarlo</small>
           </button>
           <input
@@ -190,13 +198,7 @@ export default function UploadCsvPage() {
         <>
           <section className="csv-map-panel">
             <div className="csv-map-fields">
-              {[
-                ['producto', 'Producto'],
-                ['cantidad', 'Cantidad'],
-                ['total', 'Total de venta'],
-                ['precioUnitario', 'Precio unitario'],
-                ['fecha', 'Fecha (opcional)']
-              ].map(([field, label]) => (
+              {MAPPING_FIELDS.map(([field, label, hint]) => (
                 <label key={field}>
                   <span>{label}{REQUIRED_COLUMNS.some(([required]) => required === field) && <b> *</b>}</span>
                   <select
@@ -204,9 +206,12 @@ export default function UploadCsvPage() {
                     onChange={(event) => updateMapping(field, event.target.value)}
                     aria-label={`Columna ${label}`}
                   >
-                    <option value={-1}>No asignada</option>
+                    <option value={-1}>
+                      {field === 'cantidad' ? `No asignada (${DEFAULT_QUANTITY} por fila)` : 'No asignada'}
+                    </option>
                     {options.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}
                   </select>
+                  <small>{hint}</small>
                 </label>
               ))}
             </div>
