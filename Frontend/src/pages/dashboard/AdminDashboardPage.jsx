@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FileText, RefreshCw, Sparkles, Users } from 'lucide-react';
+import { FileText, LogOut, RefreshCw, Sparkles, Users } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import MagicBento from '../../components/MagicBento.jsx';
 import { adminApi } from '../../api/admin.api.js';
@@ -7,9 +7,10 @@ import { adminApi } from '../../api/admin.api.js';
 const numberFormat = new Intl.NumberFormat('es-CR');
 
 export default function AdminDashboardPage() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState('');
 
   const loadSummary = useCallback(async () => {
@@ -61,6 +62,22 @@ export default function AdminDashboardPage() {
               <button className="mitis-button secondary" onClick={loadSummary} disabled={loading}>
                 <RefreshCw size={15} />
                 {loading ? 'Actualizando…' : 'Actualizar métricas'}
+              </button>
+              <button
+                type="button"
+                className="mitis-button secondary"
+                onClick={async () => {
+                  setLoggingOut(true);
+                  try {
+                    await logout();
+                  } finally {
+                    setLoggingOut(false);
+                  }
+                }}
+                disabled={loggingOut}
+              >
+                <LogOut size={15} />
+                {loggingOut ? 'Cerrando sesión…' : 'Cerrar sesión'}
               </button>
             </div>
           </div>
