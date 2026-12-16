@@ -92,5 +92,11 @@ export default function TurnstileWidget({ action = 'register', onToken, onError 
   }, [action, siteKey]);
 
   if (!siteKey) return null;
-  return <div className="auth-turnstile" ref={containerRef} />;
+  return (
+    <div
+      className="auth-turnstile cf-turnstile"
+      ref={containerRef}
+      data-sitekey={siteKey}
+    />
+  );
 }

@@ -11,6 +11,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { COPY } from '../../config/copy.es.js';
 import AuthFooter from '../../components/auth/AuthFooter.jsx';
 import ShinyText from '../../components/ShinyText.jsx';
+import TurnstileWidget from '../../components/auth/TurnstileWidget.jsx';
 import env from '../../config/env.js';
 import { demoAdminCredentials } from '../../api/auth.api.js';
 import { clearAuthDraft, readAuthDraft, writeAuthDraft } from '../../utils/authDraftStorage.js';
@@ -34,10 +35,22 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [variant, setVariant] = useState('split');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileError, setTurnstileError] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   useEffect(() => {
     writeAuthDraft(LOGIN_DRAFT, { email: form.email });
   }, [form.email]);
+
+  const handleTurnstileToken = (token) => {
+    setTurnstileToken(token);
+    if (token) setTurnstileError('');
+  };
+  const handleTurnstileError = () => {
+    setTurnstileToken('');
+    setTurnstileError('No pudimos cargar la verificación de seguridad. Revisa tu conexión y recarga la página.');
+  };
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -47,17 +60,31 @@ export default function LoginPage() {
     if (!form.password) errs.password = 'Ingresa tu contraseña.';
     if (Object.keys(errs).length) return setErrors(errs);
 
+    if (env.turnstileSiteKey && !turnstileToken) {
+      return setErrorTurnstile('Completa la verificación de seguridad para iniciar sesión.');
+    }
     setBusy(true);
     try {
-      await login(form.email, form.password);
+      await login({ email: form.email, password: form.password, turnstileToken });
       clearAuthDraft(LOGIN_DRAFT);
       notify(COPY.welcomeBack);
       navigate(location.state?.from?.pathname || '/panel', { replace: true });
     } catch (err) {
       setErrors({ form: err.message });
+      // El token de Turnstile es de un solo uso: se solicita uno nuevo tras un error.
+      setTurnstileToken('');
+      setTurnstileResetKey((current) => current + 1);
+      if (typeof window !== 'undefined' && window.turnstile) {
+        window.turnstile.reset();
+      }
     } finally {
       setBusy(false);
     }
+  };
+
+  const setErrorTurnstile = (message) => {
+    setTurnstileError(message);
+    setErrors({ form: message });
   };
 
   const onGoogleLogin = async () => {
@@ -111,6 +138,17 @@ export default function LoginPage() {
             <button type="button" className="auth-secondary auth-google" onClick={onGoogleLogin} disabled={busy}>
               <span aria-hidden="true">G</span> Continuar con Google
             </button>
+            {env.turnstileSiteKey && (
+              <>
+                <TurnstileWidget
+                  key={turnstileResetKey}
+                  action="login"
+                  onToken={handleTurnstileToken}
+                  onError={handleTurnstileError}
+                />
+                {turnstileError && <div className="auth-alert" role="alert">{turnstileError}</div>}
+              </>
+            )}
             <Link className="auth-forgot" to="/recuperar">¿Olvidaste tu contraseña?</Link>
             <button className="auth-primary" type="submit" disabled={busy}>{busy ? COPY.loadingShort : 'Iniciar sesión'} <ArrowRight size={18} /></button>
             <p className="auth-account">¿Aún no tienes cuenta? <Link to="/registro">Crear una cuenta</Link></p>
@@ -128,6 +166,17 @@ export default function LoginPage() {
             <button type="button" className="auth-secondary auth-google" onClick={onGoogleLogin} disabled={busy}>
               <span aria-hidden="true">G</span> Continuar con Google
             </button>
+            {env.turnstileSiteKey && (
+              <>
+                <TurnstileWidget
+                  key={turnstileResetKey}
+                  action="login"
+                  onToken={handleTurnstileToken}
+                  onError={handleTurnstileError}
+                />
+                {turnstileError && <div className="auth-alert" role="alert">{turnstileError}</div>}
+              </>
+            )}
             <Link className="auth-forgot" to="/recuperar">¿Olvidaste tu contraseña?</Link>
             <button className="auth-primary" type="submit" disabled={busy}>{busy ? COPY.loadingShort : 'Iniciar Sesión'} <ArrowRight size={18} /></button>
             <p className="auth-jungle__seal"><ShieldCheck size={14} /> Pura Vida Data Security · Costa Rica</p>
