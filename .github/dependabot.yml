@@ -1,0 +1,23 @@
+version: 2
+
+# GitHub solo lee la configuración de Dependabot en la raíz del repositorio
+# (.github/dependabot.yml). El archivo anidado en Backend/.github/ era ignorado.
+updates:
+  - package-ecosystem: "npm"
+    directory: "/Backend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: "npm"
+    directory: "/Frontend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+
+  # Mantiene actualizadas las acciones fijadas por SHA en los workflows.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
