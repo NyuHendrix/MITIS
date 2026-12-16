@@ -19,8 +19,10 @@ export default function DashboardLayout({ children }) {
   const trialExpired = user?.subscriptionStatus === 'expired'
     || (user?.subscriptionStatus === 'trial' && user?.trialEndsAt && new Date(user.trialEndsAt) <= new Date());
 
+  const isPymeOrMaster = user?.role === ROLES.PYME || user?.role === ROLES.ADMIN_MASTER;
+
   return (
-    <div className={`mitis-dash${user?.role === ROLES.PYME ? ' mitis-dash--pyme' : ''}`}>
+    <div className={`mitis-dash${isPymeOrMaster ? ' mitis-dash--pyme' : ''}`}>
       <Sidebar />
       <div className="mitis-dash__workspace">
         <Topbar />

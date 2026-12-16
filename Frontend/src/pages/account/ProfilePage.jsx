@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { authApi } from '../../api/auth.api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { LANGUAGES, useLocale } from '../../context/LocaleContext.jsx';
+import { ROLE_LABELS } from '../../utils/roles.js';
 import { getSupabaseClient } from '../../services/supabaseAuth.js';
 
 const EMPTY_PROFILE = { fullName: '', organization: '', taxId: '', locale: 'es' };
@@ -202,7 +203,7 @@ export default function ProfilePage() {
             <div className="profile-hero__name"><h2>{user?.fullName || 'Usuario'}</h2></div>
             <p>{user?.email || 'Correo no disponible'}</p>
             <div className="profile-hero__meta">
-              <span><UserRound size={14} /> {user?.role || 'Cuenta'}</span>
+              <span><UserRound size={14} /> {ROLE_LABELS[user?.role] || user?.role || 'Cuenta'}</span>
               <span><Globe2 size={14} /> {LANGUAGES.find((item) => item.code === form.locale)?.label || 'Español'}</span>
             </div>
           </div>
