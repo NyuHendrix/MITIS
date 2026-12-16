@@ -29,6 +29,7 @@ describe('Politica CSP del build', () => {
       'blob:',
       'https://abcd.supabase.co',
     ]));
+    expect(directives['media-src']).toEqual(["'self'", 'data:', 'blob:']);
     expect(directives['object-src']).toEqual(["'none'"]);
     expect(directives['frame-src']).toEqual(['https://challenges.cloudflare.com', 'https://*.paypal.com']);
   });

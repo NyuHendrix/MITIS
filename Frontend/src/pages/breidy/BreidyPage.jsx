@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowUp, Building2, Check, ChevronDown, ChevronRight, Database,
@@ -8,6 +8,7 @@ import {
 import { agentsApi } from '../../api/agents.api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { currentMonthRange } from '../../utils/agentDateRange.js';
+import { useVoiceRecorder } from '../../hooks/useVoiceRecorder.js';
 import ElectricBorder from '../../components/ElectricBorder.jsx';
 import FoldText from '../../components/FoldText.jsx';
 import Silk from '../../components/Silk.jsx';
@@ -36,11 +37,8 @@ export default function BreidyPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [focused, setFocused] = useState(false);
-  const [listening, setListening] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(true);
-  const [speechError, setSpeechError] = useState('');
   const inputRef = useRef(null);
-  const recognitionRef = useRef(null);
   const organization = user?.organizationName || user?.organization || user?.organizacion?.nombre || 'Mi Organización';
   const suggestions = [
     { title: 'Margen por producto', detail: 'Descubre tus productos más rentables', icon: TrendingUp, prompt: '¿Cuál es el margen por producto de este mes?' },
@@ -49,7 +47,17 @@ export default function BreidyPage() {
     { title: 'Análisis de EBITDA', detail: 'Una mirada al último trimestre', icon: FileText, prompt: 'Analiza el EBITDA del último trimestre con evidencia' }
   ];
 
-  useEffect(() => () => recognitionRef.current?.abort(), []);
+  const {
+    recording,
+    transcribing,
+    error: speechError,
+    toggle: toggleListening,
+  } = useVoiceRecorder({
+    onTranscribed: (texto) => {
+      setQuestion((current) => `${current}${current ? ' ' : ''}${texto}`);
+      inputRef.current?.focus();
+    },
+  });
 
   const ask = async (value = question) => {
     const pregunta = value.trim();
@@ -58,7 +66,6 @@ export default function BreidyPage() {
     setAskedQuestion(pregunta);
     setError('');
     setResult(null);
-    setSpeechError('');
     try {
       setResult(await agentsApi.run('breidy', { pregunta, modo: mode }, 'interpretar'));
       setQuestion('');
@@ -74,36 +81,7 @@ export default function BreidyPage() {
     setAskedQuestion('');
     setResult(null);
     setError('');
-    setSpeechError('');
     inputRef.current?.focus();
-  };
-
-  const toggleListening = () => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setSpeechError('Tu navegador no admite dictado. Puedes escribir tu consulta.');
-      return;
-    }
-    if (listening) {
-      recognitionRef.current?.stop();
-      return;
-    }
-    const recognition = new SpeechRecognition();
-    recognition.lang = 'es-CR';
-    recognition.interimResults = false;
-    recognition.onstart = () => { setListening(true); setSpeechError(''); };
-    recognition.onend = () => setListening(false);
-    recognition.onerror = () => {
-      setListening(false);
-      setSpeechError('No pude escucharte. Revisa el permiso del micrófono.');
-    };
-    recognition.onresult = (event) => {
-      const transcript = event.results[0][0].transcript;
-      setQuestion((current) => `${current}${current ? ' ' : ''}${transcript}`);
-      inputRef.current?.focus();
-    };
-    recognitionRef.current = recognition;
-    recognition.start();
   };
 
   const composer = (
@@ -141,8 +119,15 @@ export default function BreidyPage() {
           <div>
             <Link to="/documentos" aria-label="Adjuntar datos" title="Adjuntar datos"><Paperclip size={18} /></Link>
             <Link to="/integraciones" aria-label="Ver fuentes de datos" title="Fuentes de datos"><Database size={18} /></Link>
-            <button type="button" className={listening ? 'is-listening' : ''} onClick={toggleListening} aria-label={listening ? 'Detener dictado' : 'Dictar pregunta'}>
-              {listening ? <MicOff size={18} /> : <Mic size={18} />}
+            <button
+              type="button"
+              className={recording ? 'is-listening' : ''}
+              onClick={toggleListening}
+              disabled={transcribing}
+              aria-label={recording ? 'Detener grabación' : transcribing ? 'Transcribiendo audio' : 'Dictar pregunta'}
+              aria-pressed={recording}
+            >
+              {recording ? <MicOff size={18} /> : transcribing ? <LoaderCircle className="agent-loading" size={18} /> : <Mic size={18} />}
             </button>
             <button className="breidy-composer__send" type="submit" disabled={busy || !question.trim()} aria-label="Enviar pregunta">
               {busy ? <LoaderCircle className="agent-loading" size={19} /> : <ArrowUp size={19} />}
