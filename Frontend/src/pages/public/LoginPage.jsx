@@ -15,7 +15,7 @@ import TurnstileWidget from '../../components/auth/TurnstileWidget.jsx';
 import env from '../../config/env.js';
 import { demoAdminCredentials } from '../../api/auth.api.js';
 import { clearAuthDraft, readAuthDraft, writeAuthDraft } from '../../utils/authDraftStorage.js';
-import { beginGoogleOAuth } from '../../services/supabaseAuth.js';
+import { beginGoogleOAuth, signOutGlobal } from '../../services/supabaseAuth.js';
 
 const LOGIN_DRAFT = 'login';
 
@@ -38,6 +38,23 @@ export default function LoginPage() {
   const [turnstileToken, setTurnstileToken] = useState('');
   const [turnstileError, setTurnstileError] = useState('');
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+
+  // Al montar la página de login, cerrar cualquier sesión residual de Supabase
+  // para evitar acumulación de sesiones huérfanas antes de un nuevo inicio de sesión.
+  useEffect(() => {
+    let mounted = true;
+    async function cleanupResidualSupabaseSession() {
+      try {
+        await signOutGlobal();
+      } catch {
+        // Si no hay sesión de Supabase o no está configurado, ignorar.
+      }
+    }
+    if (mounted) {
+      cleanupResidualSupabaseSession();
+    }
+    return () => { mounted = false; };
+  }, []);
 
   useEffect(() => {
     writeAuthDraft(LOGIN_DRAFT, { email: form.email });

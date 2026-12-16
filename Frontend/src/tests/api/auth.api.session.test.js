@@ -112,6 +112,6 @@ describe('authApi cookie-backed session', () => {
 
     await expect(authApi.logout()).resolves.toEqual({ mensaje: 'Sesión cerrada correctamente.' });
     expect(mocks.httpClient.post).toHaveBeenCalledWith('/auth/logout');
-    expect(mocks.supabaseAuth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    expect(mocks.supabaseAuth.signOut).toHaveBeenCalledWith({ scope: 'global' });
   });
 });
