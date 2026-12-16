@@ -244,6 +244,7 @@ describe('API routes', () => {
           rol: 'admin',
         }],
       })
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ id: 'opaque-session-id' }] });
 
     const response = await request(app)
@@ -270,6 +271,7 @@ describe('API routes', () => {
           rol: 'admin',
         }],
       })
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ id: 'opaque-session-id' }] });
 
     try {
@@ -363,6 +365,7 @@ describe('API routes', () => {
       .mockResolvedValueOnce({
         rows: [{ id: userId, organizacion_id: organizationId, email: 'admin@example.com' }],
       })
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ id: 'opaque-session-id' }] });
 
     const response = await request(app)
