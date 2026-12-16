@@ -1,13 +1,20 @@
-function normalizeHeader(value) {
+function deaccent(value) {
   return String(value || '')
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
+    .replace(/[\u0300-\u036f]/g, '');
 }
 
-function findHeader(headers, patterns) {
-  return headers.findIndex((header) => patterns.some((pattern) => pattern.test(normalizeHeader(header))));
+export const DEFAULT_QUANTITY = 1;
+
+function tokenizeHeader(value) {
+  return deaccent(String(value || '').replace(/([a-z0-9])([A-Z])/g, '$1 $2'))
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+function hasAny(tokens, candidates) {
+  return candidates.some((candidate) => tokens.includes(candidate));
 }
 
 export function parseCsvText(text) {
@@ -78,14 +85,120 @@ export function parseCsvText(text) {
   };
 }
 
-export function guessSalesMapping(headers) {
-  return {
-    producto: findHeader(headers, [/producto/, /articulo/, /item/, /descripcion/]),
-    cantidad: findHeader(headers, [/cantidad/, /unidades/, /qty/, /quantity/]),
-    fecha: findHeader(headers, [/fecha/, /date/]),
-    total: findHeader(headers, [/total/, /importe/, /monto/, /subtotal/]),
-    precioUnitario: findHeader(headers, [/preciounitario/, /preciounit/, /unitprice/, /precio/])
-  };
+const PRODUCT_EXCLUDED = [
+  'id', 'codigo', 'cod', 'clave', 'folio', 'numero', 'num', 'nro', 'uuid', 'sku',
+  'precio', 'precios', 'costo', 'costos', 'total', 'subtotal', 'iva', 'impuesto', 'impuestos',
+  'descuento', 'margen', 'propina', 'cantidad', 'cant', 'unidades', 'unidad', 'piezas', 'pzs', 'pzas',
+  'qty', 'quantity', 'fecha', 'hora', 'horas', 'dia', 'estatus', 'estado', 'status', 'etapa',
+  'metodo', 'metodos', 'pago', 'pagos', 'cliente', 'contacto', 'telefono', 'correo', 'rfc',
+  'ubicacion', 'notas', 'calificacion', 'proceso', 'material', 'materiales', 'consumibles',
+  'soldador', 'ayudante', 'tipo', 'categoria', 'linea', 'sector', 'canal', 'provincia', 'canton',
+  'porcentaje', 'pct', 'tasa', 'semana', 'mes', 'anio', 'year'
+];
+
+const QUANTITY_EXCLUDED = [
+  'precio', 'precios', 'costo', 'costos', 'total', 'subtotal', 'iva', 'impuesto', 'impuestos',
+  'descuento', 'margen', 'propina', 'porcentaje', 'pct', 'tasa', 'fecha', 'hora', 'horas',
+  'estatus', 'estado', 'status', 'etapa', 'pago', 'metodo', 'telefono', 'dia', 'semana', 'mes', 'anio', 'year'
+];
+const QUANTITY_UNIT_TOKENS = ['unidades', 'unidad', 'piezas', 'pzs', 'pzas'];
+
+const DATE_EXCLUDED = ['hora', 'horas', 'dia', 'semana', 'mes', 'anio', 'year', 'estatus', 'estado', 'status'];
+const DATE_LOW_PRIORITY = ['entrega', 'estimada', 'estimado', 'fin', 'final', 'vencimiento', 'pago', 'baja', 'limite', 'cancelacion', 'cierre'];
+const DATE_PREFERRED = ['venta', 'ventas', 'ingreso', 'emision', 'transaccion', 'factura', 'inicio', 'registro', 'creacion', 'compra', 'orden'];
+
+const TOTAL_EXCLUDED = [
+  'costo', 'costos', 'margen', 'propina', 'descuento', 'iva', 'impuesto', 'impuestos',
+  'calificacion', 'tipo', 'horas', 'hora', 'cantidad', 'cant', 'unidades', 'unidad', 'piezas',
+  'qty', 'quantity', 'telefono', 'fecha', 'dia', 'porcentaje', 'pct', 'canal'
+];
+
+const PRICE_EXCLUDED = [
+  'total', 'subtotal', 'iva', 'impuesto', 'impuestos', 'descuento', 'costo', 'costos', 'margen',
+  'propina', 'estatus', 'estado', 'status', 'etapa', 'cantidad', 'cant', 'unidades', 'unidad',
+  'piezas', 'qty', 'quantity', 'fecha', 'hora', 'horas', 'pago', 'metodo', 'tipo', 'porcentaje', 'pct', 'tasa'
+];
+
+function scoreProducto(tokens) {
+  if (hasAny(tokens, PRODUCT_EXCLUDED)) return 0;
+  if (hasAny(tokens, ['producto', 'productos', 'articulo', 'articulos'])) return 100;
+  if (tokens.includes('nombre') && hasAny(tokens, ['servicio', 'servicios', 'item'])) return 95;
+  if (tokens.includes('descripcion')) return 90;
+  if (tokens.includes('concepto')) return 85;
+  if (hasAny(tokens, ['servicio', 'servicios'])) return 80;
+  if (tokens.includes('item')) return 70;
+  if (tokens.includes('nombre')) return 40;
+  return 0;
+}
+
+function scoreCantidad(tokens) {
+  if (hasAny(tokens, QUANTITY_EXCLUDED)) return 0;
+  if (hasAny(tokens, ['cantidad', 'cant', 'qty', 'quantity'])) {
+    return hasAny(tokens, QUANTITY_UNIT_TOKENS) ? 110 : 100;
+  }
+  if (hasAny(tokens, QUANTITY_UNIT_TOKENS)) return 90;
+  if (tokens.includes('volumen')) return 60;
+  return 0;
+}
+
+function scoreFecha(tokens) {
+  if (!tokens.includes('fecha') && !tokens.includes('date')) return 0;
+  if (hasAny(tokens, DATE_EXCLUDED)) return 0;
+  if (hasAny(tokens, DATE_LOW_PRIORITY)) return 50;
+  if (hasAny(tokens, DATE_PREFERRED)) return 100;
+  return 90;
+}
+
+function scoreTotal(tokens) {
+  if (hasAny(tokens, TOTAL_EXCLUDED)) return 0;
+  if (tokens.includes('total')) return 110;
+  if (hasAny(tokens, ['importe', 'monto'])) return 85;
+  if (tokens.includes('subtotal')) return 60;
+  if (tokens.length === 1 && hasAny(tokens, ['venta', 'ventas', 'ingreso', 'ingresos'])) return 40;
+  return 0;
+}
+
+function scorePrecioUnitario(tokens) {
+  if (hasAny(tokens, PRICE_EXCLUDED)) return 0;
+  const hasPrice = hasAny(tokens, ['precio', 'precios', 'tarifa', 'valor']);
+  const hasUnit = hasAny(tokens, ['unitario', 'unitaria', 'unit', 'unidad']);
+  if (hasPrice && hasUnit) return 110;
+  if (hasPrice) return 70;
+  if (hasUnit) return 40;
+  return 0;
+}
+
+const FIELD_SCORERS = [
+  ['producto', scoreProducto],
+  ['cantidad', scoreCantidad],
+  ['total', scoreTotal],
+  ['precioUnitario', scorePrecioUnitario],
+  ['fecha', scoreFecha]
+];
+
+export function guessSalesMapping(headers = []) {
+  const mapping = { producto: -1, cantidad: -1, fecha: -1, total: -1, precioUnitario: -1 };
+  const candidates = [];
+  headers.forEach((header, index) => {
+    const tokens = tokenizeHeader(header);
+    if (!tokens.length) return;
+    FIELD_SCORERS.forEach(([field, scorer], priority) => {
+      const score = scorer(tokens);
+      if (score > 0) candidates.push({ field, index, score, priority });
+    });
+  });
+  candidates.sort((left, right) => (
+    right.score - left.score || left.priority - right.priority || left.index - right.index
+  ));
+  const assignedFields = new Set();
+  const usedColumns = new Set();
+  for (const candidate of candidates) {
+    if (assignedFields.has(candidate.field) || usedColumns.has(candidate.index)) continue;
+    assignedFields.add(candidate.field);
+    usedColumns.add(candidate.index);
+    mapping[candidate.field] = candidate.index;
+  }
+  return mapping;
 }
 
 function parseNumber(value) {
@@ -128,8 +241,8 @@ function parseDate(value) {
 
 export function previewSalesRows({ rows }, mapping) {
   return rows.map((values, index) => {
-    const producto = values[mapping.producto]?.trim() || '';
-    const cantidad = parseNumber(values[mapping.cantidad]);
+    const producto = mapping.producto >= 0 ? values[mapping.producto]?.trim() || '' : '';
+    const cantidad = mapping.cantidad >= 0 ? parseNumber(values[mapping.cantidad]) : DEFAULT_QUANTITY;
     const total = mapping.total >= 0 ? parseNumber(values[mapping.total]) : NaN;
     const precioUnitario = mapping.precioUnitario >= 0 ? parseNumber(values[mapping.precioUnitario]) : NaN;
     const fechaOriginal = mapping.fecha >= 0 ? values[mapping.fecha] : '';

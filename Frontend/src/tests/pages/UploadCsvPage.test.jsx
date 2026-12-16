@@ -42,4 +42,28 @@ describe('UploadCsvPage', () => {
     }));
     expect(await screen.findByRole('status')).toHaveTextContent('Carga completada');
   });
+
+  test('auto-maps a work order CSV and keeps quantity unassigned instead of using a status column', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <MemoryRouter>
+        <UploadCsvPage />
+      </MemoryRouter>
+    );
+    const content = 'ID_Orden,Fecha_Ingreso,Descripcion_Trabajo,Subtotal_MXN,Total_MXN,Estatus_Operativo\nSS-1,2026-10-15,Soldadura de tubería,54900,63684,Entregado';
+    const file = new File([content], 'soldaduras.csv', { type: 'text/csv' });
+    Object.defineProperty(file, 'text', { value: async () => content });
+    fireEvent.change(container.querySelector('input[type="file"]'), { target: { files: [file] } });
+
+    await screen.findByText('1 filas · 6 columnas');
+    await user.click(screen.getByRole('button', { name: /Continuar al mapeo/ }));
+
+    expect(screen.getByRole('combobox', { name: 'Columna Producto o servicio' })).toHaveValue('2');
+    expect(screen.getByRole('combobox', { name: 'Columna Cantidad' })).toHaveValue('-1');
+    expect(screen.getByRole('combobox', { name: 'Columna Total de venta' })).toHaveValue('4');
+    expect(screen.getByRole('combobox', { name: 'Columna Precio unitario' })).toHaveValue('-1');
+    expect(screen.getByRole('combobox', { name: 'Columna Fecha (opcional)' })).toHaveValue('1');
+    await user.click(screen.getByRole('button', { name: /Revisar carga/ }));
+    expect(screen.getByText('Previsualización del documento a crear')).toBeInTheDocument();
+  });
 });
