@@ -26,6 +26,9 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+        env:
+          DATABASE_URL: postgresql://test:test@localhost:5432/test
+          JWT_SECRET: test-jwt-secret-for-ci-only
       - run: npm run audit
       - run: npm run sbom
       - uses: actions/upload-artifact@v4
@@ -51,6 +54,9 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+        env:
+          DATABASE_URL: postgresql://test:test@localhost:5432/test
+          JWT_SECRET: test-jwt-secret-for-ci-only
       - run: npm run build
       - run: npm run audit
       - run: npm run sbom
