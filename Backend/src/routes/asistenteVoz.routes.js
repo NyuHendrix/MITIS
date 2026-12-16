@@ -13,6 +13,13 @@ const schema = Joi.object({
   }).unknown(false)).max(8).default([]),
 }).unknown(false);
 
+// El navegador envía el audio grabado (MediaRecorder) como cuerpo binario.
+const audioBody = express.raw({
+  type: ['audio/*', 'video/webm', 'application/octet-stream'],
+  limit: '15mb',
+});
+
 router.post('/', verifyJWT, validate(schema), controller.conversar);
+router.post('/transcribir', verifyJWT, audioBody, controller.transcribir);
 
 module.exports = router;

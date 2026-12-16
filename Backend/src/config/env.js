@@ -141,8 +141,10 @@ module.exports = {
   },
   elevenlabs: {
     apiKey: process.env.ELEVENLABS_API_KEY || '',
-    voiceId: process.env.ELEVENLABS_VOICE_ID || 'EXAVITQu4vr4xnSDxMaL',
+    // Voz "MITIS-Bot" instalada en la cuenta de ElevenLabs para el asistente de voz.
+    voiceId: process.env.ELEVENLABS_VOICE_ID || 'TFkXIkFuVEdFdpuccHfN',
     modelId: process.env.ELEVENLABS_MODEL_ID || 'eleven_multilingual_v2',
+    speechToTextModel: process.env.ELEVENLABS_STT_MODEL || 'scribe_v1',
   },
   imap: {
     host: process.env.IMAP_HOST || '',

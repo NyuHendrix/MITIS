@@ -64,6 +64,8 @@ export function buildCspDirectives({ apiUrl, paymentsApiUrl, supabaseUrl } = {})
     'style-src': ["'self'", "'unsafe-inline'", FONT_STYLE_ORIGIN],
     'font-src': ["'self'", FONT_FILE_ORIGIN, 'data:'],
     'img-src': [...imgSrc],
+    // El TTS de ElevenLabs se reproduce desde un data URL y las grabaciones usan blob.
+    'media-src': ["'self'", 'data:', 'blob:'],
     'connect-src': [...connectSrc],
     'frame-src': [TURNSTILE_ORIGIN, PAYPAL_ORIGIN],
     'object-src': ["'none'"],
