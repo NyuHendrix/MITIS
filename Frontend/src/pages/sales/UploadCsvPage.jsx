@@ -11,7 +11,7 @@ import {
 } from '../../utils/csvSales.js';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const MAX_IMPORT_ROWS = 1000;
+const MAX_IMPORT_ROWS = 10000;
 const REQUIRED_COLUMNS = [['producto', 'Producto'], ['cantidad', 'Cantidad']];
 
 export default function UploadCsvPage() {
