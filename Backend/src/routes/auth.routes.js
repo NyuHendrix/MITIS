@@ -599,7 +599,7 @@ router.post('/reset-password', validate(resetPasswordSchema), async (req, res) =
   }
 });
 
-router.post('/login', validate(loginSchema), async (req, res) => {
+router.post('/login', verifyTurnstile, validate(loginSchema), async (req, res) => {
   const email = req.body.email;
   const { rows } = await db.query(
     `SELECT u.id, u.organizacion_id, u.email, u.auth_user_id, u.nombre_completo, u.password_hash,
