@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(21);
+SELECT plan(31);
 
 INSERT INTO public.companies (id, name, owner_id)
 VALUES
@@ -345,6 +345,159 @@ SELECT is(
 );
 
 RESET ROLE;
+
+-- ---------------------------------------------------------------------------
+-- Usuarios anónimos de Supabase (claim is_anonymous) vs usuarios permanentes.
+-- Un usuario anónimo no debe aprovisionarse en MITIS ni superar RLS.
+-- ---------------------------------------------------------------------------
+
+INSERT INTO auth.users (
+    id, aud, role, email, encrypted_password,
+    raw_app_meta_data, raw_user_meta_data
+) VALUES (
+    '40000000-0000-4000-8000-000000000008',
+    'authenticated',
+    'authenticated',
+    NULL,
+    'not-a-real-password',
+    '{"provider":"anonymous","providers":["anonymous"]}',
+    '{"full_name":"Anon Test","role":"pyme","company_name":"Empresa anonima","is_anonymous":"true"}'
+);
+
+SELECT is(
+    (SELECT count(*) FROM public.profiles WHERE id = '40000000-0000-4000-8000-000000000008'),
+    0::bigint,
+    'An anonymous signup is not provisioned with a profile'
+);
+
+SELECT is(
+    (SELECT count(*) FROM public.companies WHERE owner_id = '40000000-0000-4000-8000-000000000008'),
+    0::bigint,
+    'An anonymous signup is not provisioned with a company'
+);
+
+SELECT is(
+    (SELECT count(*) FROM public.organizaciones WHERE nombre = 'Empresa anonima'),
+    0::bigint,
+    'An anonymous signup is not provisioned with an organization'
+);
+
+SELECT set_config(
+    'request.jwt.claims',
+    '{"sub":"40000000-0000-4000-8000-000000000007","is_anonymous":true}',
+    true
+);
+
+SELECT is(
+    mitis_private.is_anonymous_session(),
+    true,
+    'The is_anonymous JWT claim marks the session as anonymous'
+);
+
+SELECT set_config(
+    'request.jwt.claims',
+    '{"sub":"40000000-0000-4000-8000-000000000007","is_anonymous":"true"}',
+    true
+);
+SELECT set_config('request.jwt.claim.sub', '40000000-0000-4000-8000-000000000007', true);
+
+SET LOCAL ROLE authenticated;
+
+SELECT is(
+    mitis_private.has_organization_role('40000000-0000-4000-8000-000000000011', ARRAY['admin']),
+    false,
+    'The authorization helpers deny anonymous sessions even for a master admin identity'
+);
+
+SELECT is(
+    (
+        SELECT count(*) FROM public.companies
+        WHERE id IN (
+            '40000000-0000-4000-8000-000000000011',
+            '40000000-0000-4000-8000-000000000012'
+        )
+    ),
+    0::bigint,
+    'An anonymous session cannot read companies through RLS'
+);
+
+SELECT throws_ok(
+    $$
+        INSERT INTO public.profiles (id, full_name, email, company_id, role)
+        VALUES (
+            '40000000-0000-4000-8000-000000000008',
+            'Anon Test',
+            NULL,
+            NULL,
+            'colaborador'
+        )
+    $$,
+    '42501',
+    NULL,
+    'An anonymous session cannot create a profile for itself'
+);
+
+RESET ROLE;
+
+SELECT set_config(
+    'request.jwt.claims',
+    '{"sub":"40000000-0000-4000-8000-000000000007","is_anonymous":"si"}',
+    true
+);
+
+SELECT is(
+    mitis_private.is_anonymous_session(),
+    false,
+    'A malformed is_anonymous claim is parsed without errors and treated as permanent'
+);
+
+-- ---------------------------------------------------------------------------
+-- Guardas de catálogo: ninguna tabla de negocio queda fuera de la política
+-- restrictiva que bloquea las sesiones anónimas.
+-- Se excluyen particiones y tablas propiedad de extensiones (p. ej. PostGIS).
+-- ---------------------------------------------------------------------------
+
+SELECT is(
+    (
+        SELECT count(*)::int
+        FROM pg_class AS c
+        JOIN pg_namespace AS n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public'
+          AND c.relkind IN ('r', 'p')
+          AND NOT c.relispartition
+          AND NOT c.relrowsecurity
+          AND NOT EXISTS (
+              SELECT 1
+              FROM pg_depend AS d
+              WHERE d.objid = c.oid AND d.deptype = 'e'
+          )
+    ),
+    0,
+    'Every public business table has row level security enabled'
+);
+
+SELECT is(
+    (
+        SELECT count(*)::int
+        FROM pg_class AS c
+        JOIN pg_namespace AS n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public'
+          AND c.relkind IN ('r', 'p')
+          AND NOT c.relispartition
+          AND c.relrowsecurity
+          AND NOT EXISTS (
+              SELECT 1
+              FROM pg_policies AS p
+              WHERE p.schemaname = 'public'
+                AND p.tablename = c.relname
+                AND p.policyname = 'deny_anonymous_sessions'
+                AND p.permissive = 'RESTRICTIVE'
+          )
+    ),
+    0,
+    'Every RLS table carries the restrictive deny_anonymous_sessions policy'
+);
+
 SELECT * FROM finish();
 
 ROLLBACK;

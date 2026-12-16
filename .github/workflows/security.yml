@@ -1,0 +1,62 @@
+name: Seguridad y calidad
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (lint, pruebas, auditoría, SBOM)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Backend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run audit
+      - run: npm run sbom
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sbom-backend
+          path: Backend/sbom.cdx.json
+          if-no-files-found: ignore
+
+  frontend:
+    name: Frontend (lint, pruebas, build, auditoría, SBOM)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm run audit
+      - run: npm run sbom
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sbom-frontend
+          path: Frontend/sbom.cdx.json
+          if-no-files-found: ignore

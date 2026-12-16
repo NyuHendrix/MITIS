@@ -2,7 +2,13 @@ const { TONO_SERENO } = require('../config/constants');
 
 // eslint-disable-next-line no-unused-vars
 const errorHandler = (err, req, res, next) => {
-  console.error(err);
+  console.error({
+    message: err.message,
+    code: err.code,
+    status: err.status || 500,
+    path: req.originalUrl,
+    ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
+  });
   const status = err.status || 500;
   const safeError = status < 500 && err.code;
   res.status(status).json({

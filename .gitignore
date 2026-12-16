@@ -6,3 +6,11 @@ node_modules/
 .env.*
 !.env.example
 !.env.*.example
+
+# Artefactos de auditoria y SBOM generados bajo demanda
+sbom.cdx.json
+audit-*.json
+
+# Build y cobertura
+dist/
+coverage/

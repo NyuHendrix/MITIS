@@ -41,7 +41,8 @@ describe('OwnerDashboardPage', () => {
     render(<MemoryRouter><OwnerDashboardPage /></MemoryRouter>);
 
     expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument();
-    expect(screen.getByText('Café')).toBeInTheDocument();
+    // El encabezado es estático; las métricas llegan después de resolver la carga asíncrona.
+    expect(await screen.findByText('Café')).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();
     expect(screen.getByText('Ventas del mes')).toBeInTheDocument();
     expect(screen.getByText(/3,0 pts vs\. mes anterior/)).toBeInTheDocument();

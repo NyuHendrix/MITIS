@@ -43,7 +43,10 @@ Remove-Item Env:SUPABASE_DB_PASSWORD
 
 La variable solo queda en esa sesión de PowerShell y no se escribe en `.env`, en el
 historial ni en el repositorio. Usa `npx supabase db push --remote --dry-run` primero
-si quieres revisar qué migraciones se aplicarían.
+si quieres revisar qué migraciones se aplicarían; la última pendiente de este
+repositorio es `20261216120000_harden_anonymous_user_isolation.sql`. Después del
+despliegue local puedes ejecutar las pruebas pgTAP de aislamiento siguiendo
+[`docs/database.md`](docs/database.md#pruebas-de-base-de-datos-pgtap).
 
 Para validar y desplegar:
 

@@ -1,0 +1,9 @@
+{
+  "name": "mitis-proyectofinal",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "npm --prefix Backend start",
+    "dev": "npm --prefix Frontend run dev"
+  }
+}
