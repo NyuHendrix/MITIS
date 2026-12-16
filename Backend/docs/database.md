@@ -473,6 +473,44 @@ que aparece en la URL del proyecto en Supabase Dashboard; no escribas los signos
 En CLI v3, `--remote` es necesario para un destino alojado. La confirmacion
 remota aplica solo las migraciones; no ejecuta `supabase/seed.sql`.
 
+## Pruebas de base de datos (pgTAP)
+
+Las pruebas de aislamiento y esquema viven en `supabase/tests/` y usan la
+extension `pgtap`. Con Docker y la base local levantada:
+
+```powershell
+Push-Location Backend
+# 1) Aplicar migraciones pendientes (por ejemplo 20261216120000_harden_anonymous_user_isolation.sql)
+npx supabase@latest db reset
+
+# 2) Instalar pgTAP en la base local y ejecutar la prueba de aislamiento
+docker exec -i supabase_db_Backend psql -U postgres -d postgres -c "CREATE EXTENSION IF NOT EXISTS pgtap;"
+Get-Content supabase/tests/role_rls_test.sql -Raw |
+  docker exec -i supabase_db_Backend psql -U postgres -d postgres -v ON_ERROR_STOP=1
+# Alternativa con pg_prove (si esta instalado localmente):
+#   $env:PGPASSWORD = "postgres"
+#   pg_prove -h 127.0.0.1 -p 54322 -U postgres -d postgres supabase/tests/role_rls_test.sql
+Pop-Location
+```
+
+`role_rls_test.sql` declara `plan(31)` y cubre el aislamiento de sesiones anonimas
+de Supabase (`deny_anonymous_sessions`, helpers de `mitis_private` y catalogos).
+El nombre del contenedor (`supabase_db_<carpeta>`) lo imprime `npx supabase status`;
+si tu proyecto usa otro nombre, sustitúyelo. Las pruebas que empiezan con `BEGIN;`
+dejan la base como estaba al terminar.
+
+Para aplicar solo una migracion nueva sobre una base ya existente (sin resetear
+ni perder datos), ejecuta el archivo directamente con `psql`:
+
+```powershell
+psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261216120000_harden_anonymous_user_isolation.sql
+```
+
+Nunca apliques una migracion con `psql` sobre un proyecto remoto que ya fue
+actualizado con `supabase db push`: el CLI registra las migraciones aplicadas en
+`supabase_migrations.schema_migrations` y un `db push` posterior intentaria
+repetirla.
+
 El registro web con correo y contrasena lo gestiona `POST /api/v1/auth/register`
 en el backend: crea el usuario MITIS y su organizacion en una transaccion,
 almacena el hash de la contrasena y emite la sesion HttpOnly usada por el login.

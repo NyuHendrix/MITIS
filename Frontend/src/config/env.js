@@ -9,6 +9,7 @@ const env = {
   paypalClientId: import.meta.env.VITE_PAYPAL_CLIENT_ID || '',
   supabaseUrl: import.meta.env.VITE_SUPABASE_URL || '',
   supabaseAnonKey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
+  turnstileSiteKey: import.meta.env.VITE_TURNSTILE_SITE_KEY || '',
   useMocks: import.meta.env.VITE_USE_MOCKS === 'true'
 };
 

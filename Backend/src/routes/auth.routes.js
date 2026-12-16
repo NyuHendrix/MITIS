@@ -6,6 +6,7 @@ const db = require('../config/db');
 const env = require('../config/env');
 const validate = require('../middlewares/validate');
 const verifyJWT = require('../middlewares/verifyJWT');
+const verifyTurnstile = require('../middlewares/verifyTurnstile');
 const { comparePassword, DUMMY_PASSWORD_HASH, hashPassword } = require('../utils/passwordHash');
 const passwordResetEmail = require('../services/auth/passwordResetEmail.service');
 
@@ -76,6 +77,7 @@ const registerSchema = Joi.object({
   privacyAccepted: Joi.boolean().valid(true).required(),
   aiRecommendations: Joi.boolean().default(false),
   monthlyReport: Joi.boolean().default(false),
+  turnstileToken: Joi.string().trim().max(4096).allow('', null).optional(),
 });
 
 const googleExchangeSchema = Joi.object({
@@ -93,6 +95,7 @@ const googleRegisterSchema = Joi.object({
   privacyAccepted: Joi.boolean().valid(true).required(),
   aiRecommendations: Joi.boolean().default(false),
   monthlyReport: Joi.boolean().default(false),
+  turnstileToken: Joi.string().trim().max(4096).allow('', null).optional(),
 });
 
 const forgotPasswordSchema = Joi.object({
@@ -351,7 +354,7 @@ function publicUser(user) {
   };
 }
 
-router.post('/register', validate(registerSchema), async (req, res) => {
+router.post('/register', verifyTurnstile, validate(registerSchema), async (req, res) => {
   const {
     email, password, fullName, organization, taxId, plan, billingCycle,
     aiRecommendations, monthlyReport,
@@ -445,7 +448,7 @@ router.post('/oauth/google', validate(googleExchangeSchema), async (req, res, ne
   }
 });
 
-router.post('/oauth/google/register', validate(googleRegisterSchema), async (req, res, next) => {
+router.post('/oauth/google/register', verifyTurnstile, validate(googleRegisterSchema), async (req, res, next) => {
   try {
     const identity = await getGoogleIdentity(req.body.accessToken);
     const user = await createAccount({

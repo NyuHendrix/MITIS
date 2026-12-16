@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "audit": "npm audit --omit=dev --audit-level=high",
+    "sbom": "npm sbom --sbom-format=cyclonedx --omit=dev > sbom.cdx.json"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

@@ -17,14 +17,43 @@
   también impiden asociar ventas, usuarios y cargas de otro tenant.
 
 ## Validación de entrada con Joi
-- Los esquemas Joi validan body, query y params antes del controlador.
-- Se rechazan campos desconocidos (`stripUnknown: false`) para evitar inyección.
+- Los esquemas Joi validan body, query y params antes del controlador; `validate.js`
+  aplica `stripUnknown: true` y los esquemas de `query`/`params` usan `.unknown(false)`.
+- Se rechazan campos desconocidos en los esquemas declarados, para evitar inyección.
 - Mensajes de error normalizados sin detalles internos.
+- Todas las rutas con `:params` o `query` de negocio están auditadas (ver
+  `security-authentication.md` §3.3). `GET /api/orders/:id` exige sesión y filtra
+  por `organizacion_id`; antes se resolvía solo por id.
 
 ## Rate limiting y cabeceras de seguridad
-- `express-rate-limit` limita intentos por IP y endpoint.
-- `helmet` añade HSTS, CSP, X-Frame-Options y otras cabeceras.
-- Credenciales de sesión viajan solo en cookies `HttpOnly` + `Secure` + `SameSite=Strict`.
+- `express-rate-limit` limita intentos por IP y endpoint: límites propios para login,
+  registro, OAuth, recuperación de contraseña y cambios de cuenta, declarados tanto en
+  `/api/v1` como en el alias `/api`.
+- La IP del cliente se resuelve con `trust proxy` (`TRUST_PROXY`), confiando en
+  `X-Forwarded-For` solo cuando hay un proxy inverso delante.
+- `helmet` añade HSTS, CSP, X-Frame-Options y otras cabeceras; la CSP solo permite
+  scripts/marcos de `challenges.cloudflare.com` además del propio origen.
+- El build del SPA (`Frontend/build/csp.js`) inyecta su propia meta CSP en
+  `dist/index.html`: `'self'`, Turnstile y PayPal por origen, los orígenes de
+  `VITE_API_URL`/`VITE_PAYMENTS_API_URL` y Supabase en `connect-src`. No hay scripts
+  inline, por lo que no se usan nonces; `frame-ancestors` debe ir como cabecera HTTP
+  del hosting.
+- CORS usa lista blanca desde `FRONTEND_ORIGIN` y rechaza otros orígenes con `403`
+  (`CORS_ORIGIN_NOT_ALLOWED`).
+- Credenciales de sesión viajan solo en cookies `HttpOnly` + `Secure` + `SameSite=None`
+  (producción con frontend en otro origen) o `Lax` en desarrollo; el identificador de
+  sesión es opaco y se valida en `sesiones_activas`.
+- El registro exige token de Cloudflare Turnstile (`src/middlewares/verifyTurnstile.js`);
+  en producción falla cerrado si `TURNSTILE_SECRET_KEY` no está configurado.
+
+## Dependencias y SBOM
+- `npm run audit` (`npm audit --omit=dev --audit-level=high`) en `Backend/` y
+  `Frontend/`: sin vulnerabilidades en dependencias de producción.
+- `npm run sbom` genera `sbom.cdx.json` (CycloneDX) con las dependencias de
+  producción; el archivo queda fuera del repositorio (`.gitignore`) y se adjunta
+  como evidencia.
+- `.github/workflows/security.yml` ejecuta lint, pruebas, auditoría y publica los
+  SBOM de cada paquete como artefactos.
 
 ## Gestión de secretos
 - Variables sensibles en `.env` (nunca en el repositorio).

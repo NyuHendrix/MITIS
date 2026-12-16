@@ -47,13 +47,16 @@ Crea una organización y su cuenta administradora. Es obligatorio aceptar los t�
   "termsAccepted": true,
   "privacyAccepted": true,
   "aiRecommendations": false,
-  "monthlyReport": false
+  "monthlyReport": false,
+  "turnstileToken": "0.XXXXXXXXXXXXXXX"
 }
 ```
 
+**Verificación anti-bot:** cuando `TURNSTILE_SECRET_KEY` está configurado en el servidor, `turnstileToken` es obligatorio y se valida contra Cloudflare Turnstile antes de crear la cuenta. El frontend obtiene el token con `TurnstileWidget` (`VITE_TURNSTILE_SITE_KEY`). El mismo campo aplica a `POST /auth/oauth/google/register`.
+
 **Respuesta `201 Created`:** devuelve `ok: true` y los datos públicos de la cuenta.
 
-**Errores:** `400` para datos inválidos y `409` si el correo o la identificación legal ya están registrados.
+**Errores:** `400` para datos inválidos o token Turnstile ausente, `403` si Cloudflare rechaza el token, `409` si el correo o la identificación legal ya están registrados y `503` si Turnstile no está configurado en producción o no se pudo contactar a Cloudflare.
 
 ### `POST /auth/login`
 

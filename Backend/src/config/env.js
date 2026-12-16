@@ -14,6 +14,42 @@ if (!/^postgres(?:ql)?:\/\//i.test(process.env.DATABASE_URL)) {
   throw new Error('DATABASE_URL debe ser una cadena de conexión PostgreSQL (postgresql://...), no la URL HTTP de Supabase.');
 }
 
+/**
+ * Número de proxies inversos de confianza para `req.ip` (usado por el rate limiting).
+ * - Sin TRUST_PROXY: 1 salto en producción (TLS/proxy) y ninguno en desarrollo/test.
+ * - TRUST_PROXY=false|0 desactiva la confianza; un entero positivo indica los saltos.
+ * Si se confía en X-Forwarded-For sin un proxy delante, cualquiera puede falsificar su IP
+ * y eludir los límites de tasa.
+ */
+function parseTrustProxy(raw, nodeEnv) {
+  if (raw === undefined || String(raw).trim() === '') return nodeEnv === 'production' ? 1 : false;
+  const normalized = String(raw).trim().toLowerCase();
+  if (normalized === 'false' || normalized === '0') return false;
+  if (normalized === 'true') return true;
+  const hops = Number(normalized);
+  return Number.isInteger(hops) && hops > 0 ? hops : 1;
+}
+
+const nodeEnv = process.env.NODE_ENV || 'development';
+const trustProxy = parseTrustProxy(process.env.TRUST_PROXY, nodeEnv);
+
+if (nodeEnv === 'production') {
+  const warnings = [];
+  if (!process.env.TURNSTILE_SECRET_KEY) {
+    warnings.push('TURNSTILE_SECRET_KEY no está configurado: el registro responderá 503 hasta configurarlo.');
+  }
+  if (String(process.env.JWT_SECRET || '').length < 32) {
+    warnings.push('JWT_SECRET es demasiado corto (mínimo recomendado: 32 caracteres).');
+  }
+  if (process.env.DB_SSL !== 'true') {
+    warnings.push('DB_SSL no está activo: la conexión a PostgreSQL viajará sin TLS.');
+  }
+  if (trustProxy === false) {
+    warnings.push('TRUST_PROXY está desactivado en producción: los límites de tasa se aplicarán a la IP del proxy.');
+  }
+  warnings.forEach((message) => console.warn(`[env] ${message}`));
+}
+
 const aiKeys = {
   anthropic: process.env.ANTHROPIC_API_KEY,
   openai: process.env.OPENAI_API_KEY,
@@ -49,7 +85,8 @@ const aiVisionModels = {
 
 module.exports = {
   port: process.env.PORT || 3000,
-  nodeEnv: process.env.NODE_ENV || 'development',
+  nodeEnv,
+  trustProxy,
   frontendOrigin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173',
   frontendUrl: process.env.FRONTEND_URL || process.env.FRONTEND_ORIGIN || 'http://localhost:5173',
   databaseUrl: process.env.DATABASE_URL,
@@ -65,6 +102,7 @@ module.exports = {
   paypalEnv: process.env.PAYPAL_ENV || 'sandbox',
   jwtSecret: process.env.JWT_SECRET,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
+  turnstileSecretKey: process.env.TURNSTILE_SECRET_KEY || '',
   aiProvider,
   aiApiKey,
   aiKeys,

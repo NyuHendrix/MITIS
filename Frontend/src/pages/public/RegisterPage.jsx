@@ -4,10 +4,12 @@ import { ArrowLeft, ArrowRight, Building2, Check, ExternalLink, Eye, EyeOff, Fil
 import { authApi } from '../../api/auth.api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import AuthFooter from '../../components/auth/AuthFooter.jsx';
+import TurnstileWidget from '../../components/auth/TurnstileWidget.jsx';
 import { clearAuthDraft, readAuthDraft, writeAuthDraft } from '../../utils/authDraftStorage.js';
 import { beginGoogleOAuth, clearSupabaseOAuthSession, getSupabaseClient } from '../../services/supabaseAuth.js';
 import { announceAuthSessionChange } from '../../utils/authSessionSync.js';
 import { PLANS } from '../../data/landingData.js';
+import env from '../../config/env.js';
 
 const REGISTER_DRAFT = 'register';
 
@@ -48,6 +50,9 @@ export default function RegisterPage() {
   const [error, setError] = useState('');
   const [googlePending, setGooglePending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileError, setTurnstileError] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [form, setForm] = useState(initialDraft.form);
   const planSlug = location.state?.plan || searchParams.get('plan') || 'esencial';
   const selectedPlan = PLANS.find((plan) => plan.slug === planSlug) || PLANS[0];
@@ -60,6 +65,14 @@ export default function RegisterPage() {
   ].filter(Boolean).length;
 
   const update = (field, value) => setForm((current) => ({ ...current, [field]: value }));
+  const handleTurnstileToken = (token) => {
+    setTurnstileToken(token);
+    if (token) setTurnstileError('');
+  };
+  const handleTurnstileError = () => {
+    setTurnstileToken('');
+    setTurnstileError('No pudimos cargar la verificación de seguridad. Revisa tu conexión y recarga la página.');
+  };
   const toggleChannel = (channel) => setForm((current) => ({
     ...current,
     channels: current.channels.includes(channel)
@@ -116,6 +129,9 @@ export default function RegisterPage() {
   async function submit(event) {
     event.preventDefault();
     if (!form.terms || !form.privacy) return setError('Acepta los Términos y la Política de Privacidad para continuar.');
+    if (env.turnstileSiteKey && !turnstileToken) {
+      return setError('Completa la verificación de seguridad para crear tu cuenta.');
+    }
     setBusy(true);
     setError('');
     try {
@@ -134,7 +150,8 @@ export default function RegisterPage() {
           termsAccepted: form.terms,
           privacyAccepted: form.privacy,
           aiRecommendations: form.ai,
-          monthlyReport: form.monthlyReport
+          monthlyReport: form.monthlyReport,
+          turnstileToken
         });
         announceAuthSessionChange();
         try {
@@ -147,7 +164,7 @@ export default function RegisterPage() {
         return;
       }
 
-      await register({ ...form, plan: selectedPlan.slug, billingCycle });
+      await register({ ...form, plan: selectedPlan.slug, billingCycle, turnstileToken });
       clearAuthDraft(REGISTER_DRAFT);
       navigate('/panel/cliente', { replace: true });
     } catch (caught) {
@@ -156,6 +173,9 @@ export default function RegisterPage() {
         || caught.message
         || 'No pudimos crear tu cuenta. Inténtalo de nuevo.'
       );
+      // El token de Turnstile es de un solo uso: se solicita uno nuevo tras un error.
+      setTurnstileToken('');
+      setTurnstileResetKey((current) => current + 1);
     } finally {
       setBusy(false);
     }
@@ -234,6 +254,16 @@ export default function RegisterPage() {
               <label className="auth-switch-row"><span><strong>Análisis con Breidy IA</strong><small>Permitir recomendaciones sobre tus datos</small></span><input type="checkbox" checked={form.ai} onChange={(e) => update('ai', e.target.checked)} /><i /></label>
               <label className="auth-switch-row"><span><strong>Informe mensual opcional</strong><small>Resumen tranquilo enviado por correo</small></span><input type="checkbox" checked={form.monthlyReport} onChange={(e) => update('monthlyReport', e.target.checked)} /><i /></label>
               <div className="auth-control-card"><ShieldCheck size={22} /><div><strong>Control total en tus manos</strong><span>Puedes cambiar estos permisos desde la privacidad de tu cuenta.</span></div></div>
+              {env.turnstileSiteKey && (
+                <>
+                  <TurnstileWidget
+                    key={turnstileResetKey}
+                    onToken={handleTurnstileToken}
+                    onError={handleTurnstileError}
+                  />
+                  {turnstileError && <div className="auth-alert" role="alert">{turnstileError}</div>}
+                </>
+              )}
             </>
           )}
 

@@ -1,6 +1,6 @@
 # Seguridad, autenticación y controles de navegador en MITIS
 
-> Aplica estas recomendaciones dentro de la arquitectura actual de MITIS: **React 18 + Vite** (frontend), **Node.js + Express** (API), **PostgreSQL + Sequelize** (datos, RLS), **JWT propio** (autenticación) y **Helmet / express-rate-limit / Joi** (protección perimetral). Cada sección incluye ejemplos de código adaptados al repositorio.
+> Aplica estas recomendaciones dentro de la arquitectura actual de MITIS: **React 18 + Vite** (frontend), **Node.js + Express** (API), **PostgreSQL con `pg`** (datos, RLS), **JWT propio** (autenticación) y **Helmet / express-rate-limit / Joi** (protección perimetral). Cada sección incluye ejemplos de código adaptados al repositorio.
 
 ---
 
@@ -105,26 +105,28 @@ const hash = await bcrypt.hash(passwordPlain, SALT_ROUNDS);
 
 ### 2.4. Rate limiting por endpoint crítico
 
-El rate limiter global actual (`100/15 min`) no protege suficientemente los endpoints de autenticación.
+`src/server.js` aplica limitadores por IP (ventana de 15 minutos) antes de montar las rutas. Los routers se exponen en `/api/v1` y en el alias heredado `/api`, por lo que cada límite declara **ambas** rutas; si no, el alias quedaría sin protección.
 
-**Ejemplo de limiter específico para auth:**
+| Limitador | Rutas | Límite |
+| --- | --- | --- |
+| `authLimiter` | `POST /api[/v1]/auth/login`, `/auth/register`, `/auth/oauth/google` (cubre `/oauth/google/register`) | 30 intentos; los aciertos no cuentan (`skipSuccessfulRequests`) |
+| `recoveryLimiter` | `POST /api[/v1]/auth/forgot-password`, `/auth/reset-password` | 20 solicitudes |
+| `sensitiveActionLimiter` | `POST /api[/v1]/auth/profile/password`, `/profile/email`, `/profile/avatar-upload-url` | 15 solicitudes |
+| `limiter` (global) | resto de `/api` | 1000 solicitudes |
 
-```javascript
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 5, // 5 intentos por ventana
-  skipSuccessfulRequests: true,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { mensaje: 'Demasiados intentos. Intente más tarde.' },
-});
-
-app.use('/api/v1/auth/login', authLimiter);
-app.use('/api/v1/auth/forgot-password', authLimiter);
-```
-
-- Aplica límites más estrictos a login, recuperación de contraseña y endpoints que generan reportes costosos.
+- La clave del límite es `req.ip`, que depende de `trust proxy`. `TRUST_PROXY` (ver `.env.example`) indica cuántos proxies se confían: 1 salto en producción por defecto y ninguno en desarrollo/test. Confiar en `X-Forwarded-For` sin un proxy delante permite falsificar la IP y eludir el límite; con Cloudflare delante de otro proxy usa `TRUST_PROXY=2`.
+- `express-rate-limit` responde `429` con `{ mensaje }` y cabeceras `RateLimit-*`.
 - Considera rate limiting por `organizacion_id` para endpoints que consumen IA o generan PDFs, evitando abuso de un tenant contra los recursos compartidos.
+
+### 2.5. Verificación anti-bot con Cloudflare Turnstile
+
+El registro de cuentas (`POST /api/v1/auth/register` y `POST /api/v1/auth/oauth/google/register`) exige un token de Cloudflare Turnstile para frenar la creación masiva de cuentas.
+
+- Backend: `src/middlewares/verifyTurnstile.js` se ejecuta **antes** de `validate(...)` para leer el token sin recortes. Recorta el token, limita su longitud a 4096 caracteres y llama a `siteverify` con `AbortSignal.timeout(5000)`.
+- Sin `TURNSTILE_SECRET_KEY`, en desarrollo/test el middleware deja pasar (para no bloquear pruebas locales); en producción **falla cerrado** con `503`.
+- Códigos: `400` token ausente o demasiado largo, `403` token rechazado por Cloudflare, `503` Cloudflare inalcanzable o verificación no configurada en producción.
+- Frontend: `src/components/auth/TurnstileWidget.jsx` carga el script con `render=explicit`, limpia el widget al desmontar y avisa al formulario cuando el token expira o falla (`RegisterPage` lo reinicia tras cada error porque el token es de un solo uso). Si `VITE_TURNSTILE_SITE_KEY` está vacío el widget no se renderiza.
+- Al habilitar Turnstile en producción, añade `https://challenges.cloudflare.com` a `script-src` y `connect-src` de la CSP.
 
 ---
 
@@ -162,27 +164,39 @@ MITIS maneja ventas, productos, cargas y reportes. Cada recurso pertenece a un t
 
 ### 3.3. Validación de entrada con Joi (endurecimiento)
 
-El `validate` actual solo revisa `req.body` y usa `abortEarly: false`. Añade validación de `query` y `params`, y usa `stripUnknown: true` en producción con schemas explícitos.
+`src/middlewares/validate.js` acepta un schema suelto (se aplica a `req.body`) o un objeto `{ body, query, params }`, valida con `abortEarly: false` y `stripUnknown: true`, y responde `400` con `{ mensaje, detalles }` sin exponer detalles internos.
+
+Auditoría de las rutas críticas (rutas con `:params` o `query`):
+
+| Ruta | Validación vigente |
+|------|--------------------|
+| `productos`, `ventas` (incluye `importar-csv`, `asignar-costos`, `cargas/:id`) | Joi para `body`, `query` con `unknown(false)` y `params.id` UUID. |
+| `documentos`, `consentimientos`, `agentes`, `hacienda` | `validate({ body, query, params })` con `unknown(false)` en los esquemas. |
+| `admin` (`users/:id/role`, `ai/token-requests/:id`, `organizaciones/:id`), `erp` (`modulos/:modulo`, `cron/:codigo`) | Joi para `params` UUID o lista blanca + `body` con `unknown(false)`. |
+| `auditoria` | `query` con `unknown(false)`, `limit` acotado a 200 y rango de fechas verificado. |
+| `payment` (`orders/:id`) | Joi para `params.id` **y** `verifyJWT` + filtro `organizacion_id`: antes se consultaba por id sin sesión. |
+| `metrics`, `erp` (listados), `googleIntegration.callback` | No reciben `params`/`query` de negocio; el callback OAuth valida longitud y tipo de `code`/`state` antes de verificar el `state` firmado. |
+
+Al añadir una ruta nueva con `:id` o filtros, usa `validate({ params: Joi.object({ id: uuid }) })` o un `querySchema` con `.unknown(false)`; el patrón de referencia está en `productos.routes.js` y `ventas.routes.js`.
 
 **Ejemplo de schema reforzado:**
 
 ```javascript
 const Joi = require('joi');
 
-const uuid = Joi.string().uuid().required();
+const uuid = Joi.string().guid().required();
 
 const listarVentasSchema = Joi.object({
-  page: Joi.number().integer().min(1).default(1),
-  limit: Joi.number().integer().min(1).max(100).default(20),
-  desde: Joi.date().iso().optional(),
-  hasta: Joi.date().iso().optional(),
-});
+  desde: Joi.date().iso(),
+  hasta: Joi.date().iso(),
+  producto_id: Joi.string().guid(),
+}).unknown(false);
 
 const crearVentaSchema = Joi.object({
   producto_id: uuid,
   cantidad: Joi.number().integer().positive().required(),
-  precio_unitario: Joi.number().positive().precision(2).required(),
-  cliente_nombre: Joi.string().max(200).allow(null),
+  precio_total: Joi.number().positive().precision(2).required(),
+  origen: Joi.string().valid('csv', 'manual', 'api').required(),
 }).unknown(false); // rechaza campos no esperados
 ```
 
@@ -191,6 +205,19 @@ const crearVentaSchema = Joi.object({
 - No incluyas `password_hash` ni tokens en respuestas JSON, ni siquiera en errores de desarrollo.
 - El `errorHandler` actual ya oculta detalles en producción; mantén esa práctica.
 - Redacta datos personales (nombre, correo, cédula) de logs y trazas de error antes de persistirlos o enviarlos a servicios externos (IA, etc.).
+
+### 3.5. Aislamiento de usuarios anónimos de Supabase en RLS
+
+Supabase Auth puede emitir sesiones **anónimas** (`is_anonymous: true` en el JWT) para pruebas de invitados. Esas sesiones nunca deben convertirse en cuentas MITIS ni leer datos de negocio.
+
+La migración `supabase/migrations/20261216120000_harden_anonymous_user_isolation.sql` define:
+
+- `mitis_private.is_anonymous_session()`: lee `auth.jwt() ->> 'is_anonymous'` (con respaldo en `request.jwt.claim.is_anonymous`) y trata `true`/`"true"` como sesión anónima.
+- `mitis_private.handle_new_user()`: si la sesión es anónima, termina sin crear `profiles`, `companies` ni `organizaciones`.
+- `mitis_private.is_current_user`, `is_organization_member` y `has_organization_role`: devuelven `false` para sesiones anónimas, incluso si el `sub` coincide con un administrador real.
+- Política `RESTRICTIVE` `deny_anonymous_sessions` en **todas** las tablas de `public` con RLS activo: se suma con `AND` a las políticas permisivas existentes, de modo que una sesión anónima no puede leer ni escribir aunque alguna política permisiva sea demasiado amplia.
+
+Los usuarios permanentes no se ven afectados: la política solo restringe cuando el claim `is_anonymous` es verdadero. La prueba `supabase/tests/role_rls_test.sql` cubre ambos casos (aprovisionamiento bloqueado, helpers en `false`, 0 filas visibles e inserción rechazada con `42501`).
 
 ---
 
@@ -252,25 +279,33 @@ app.use(helmet.contentSecurityPolicy({
 - En producción, prueba primero en modo `report-only` si hay riesgo de bloquear recursos legítimos.
 - Si cargas scripts de terceros (analytics, chat widgets), añádelos explícitamente con nonces o hashes, nunca con `*`.
 
+**CSP del SPA (build de Vite).** La CSP de Helmet solo aplica a las respuestas de la API; el frontend se sirve desde otro origen (Vite en desarrollo, hosting estático en producción). Para cubrir ese hueco, `Frontend/build/csp.js` expone `buildCspDirectives()` y el plugin `createCspPlugin()`, que `vite.config.js` activa con `apply: 'build'` e inyecta en `dist/index.html`:
+
+- `default-src 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`.
+- `script-src` y `frame-src`: `'self'`, `https://challenges.cloudflare.com` (Turnstile) y `https://*.paypal.com` (SDK de PayPal Sandbox).
+- `connect-src`: `'self'`, los orígenes derivados de `VITE_API_URL` / `VITE_PAYMENTS_API_URL`, Supabase (`https` + `wss`, o `https://*.supabase.co` / `wss://*.supabase.co` como reserva) y Turnstile.
+- `img-src`: `'self'`, `data:`, `blob:`, Supabase Storage (avatares), `images.unsplash.com` y `picsum.photos`.
+- `style-src` conserva `'unsafe-inline'` porque Tailwind y React aplican estilos en línea; `font-src` permite `fonts.gstatic.com`.
+
+No se usan nonces porque el SPA no tiene scripts inline (solo el módulo que emite Vite desde el propio origen) y Turnstile/PayPal se permiten por origen. Si en el futuro se añade un script inline propio, la ruta es generar un nonce por respuesta en el servidor que sirva el HTML y sustituir la meta por una cabecera `Content-Security-Policy`. `frame-ancestors` y `sandbox` **no** funcionan en `<meta>`: deben enviarse como cabecera HTTP desde el hosting del frontend (por ejemplo `frame-ancestors 'none'`). El build de desarrollo (`npm run dev`) no inyecta la política porque el HMR de Vite requiere scripts inline.
+
 ### 4.4. CORS
 
-El backend actual usa `app.use(cors())` sin restricciones. Esto permite que cualquier sitio web consuma la API con credenciales si decides usar cookies.
-
-**Configuración recomendada para MITIS:**
+`src/server.js` registra `cors` con lista blanca tomada de `FRONTEND_ORIGIN` (admite varios orígenes separados por coma) y `credentials: true` para la cookie de sesión `HttpOnly`. Las peticiones sin cabecera `Origin` (health checks, server-to-server) pasan; un origen no autorizado se rechaza con `403` y `{ "code": "CORS_ORIGIN_NOT_ALLOWED" }`, en lugar de caer en un `500` genérico.
 
 ```javascript
-const allowedOrigins = [
-  'http://localhost:5173',
-  'https://app.mitis.cr',
-  'https://admin.mitis.cr',
-];
+const allowedOrigins = env.frontendOrigin.split(',').map((o) => o.trim());
 
 app.use(cors({
   origin: (origin, callback) => {
     if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-    callback(new Error('Origen no permitido'));
+    const error = new Error('Origen no permitido');
+    error.status = 403;
+    error.code = 'CORS_ORIGIN_NOT_ALLOWED';
+    return callback(error);
   },
-  credentials: true, // solo si usas cookies de sesión
+  credentials: true,
+  maxAge: 600,
 }));
 ```
 
@@ -376,14 +411,33 @@ Implementa tests (Jest/Supertest en backend; Vitest/Testing Library en frontend)
 - Token de usuario A consultando recurso de usuario B (mismo rol, distinta `organizacion_id`) → `404` (no `403` que revele existencia).
 - Query params maliciosos (`id=1 OR 1=1`, UUID inválido) → `400`.
 - CSRF sin token en cookie de sesión → `403`.
-- Rate limiting después de 5 logins fallidos → `429`.
+- Rate limiting al superar los intentos fallidos permitidos por ventana → `429` (`RateLimit-*` presente).
 - RLS directo en PostgreSQL: conexión con rol `authenticated` intentando leer filas de otra organización → 0 filas.
 
 ### 7.3. Dependencias y SBOM
 
-- Ejecuta `npm audit` periódicamente en `Backend/` y `Frontend/`.
-- Usa `npm audit fix` o actualizaciones controladas; verifica compatibilidad con Sequelize, React y Vite.
-- Mantén un `package-lock.json` o `npm-shrinkwrap.json` versionado para reproducibilidad.
+Ambos paquetes (`Backend/package.json` y `Frontend/package.json`) traen dos scripts:
+
+```powershell
+Push-Location Backend
+npm run audit   # npm audit --omit=dev --audit-level=high
+npm run sbom    # genera sbom.cdx.json (CycloneDX) con las dependencias de producción
+Pop-Location
+```
+
+`sbom.cdx.json` y `audit-*.json` están en `.gitignore`: son artefactos de evidencia que se generan bajo demanda (o en CI) y se adjuntan al expediente de auditoría, no se versionan.
+
+Estado a la fecha de esta revisión:
+
+- `Backend`: 0 vulnerabilidades en dependencias de producción. Se eliminaron `sequelize`, `sequelize-cli` y `mysql2`, que no se usaban en `src/` (el acceso a datos es con `pg`) y aportaban dos avisos moderados por `uuid` transitivo.
+- `Frontend`: 0 vulnerabilidades en dependencias de producción y de desarrollo.
+- Los avisos moderados que quedan en `npm audit` completo del backend provienen de `minimatch` transitivo dentro del árbol de herramientas de desarrollo (Jest/ESLint); no se publican en producción y `npm run audit` los excluye con `--omit=dev`.
+
+Recomendaciones:
+
+- Ejecuta `npm run audit` en cada PR y antes de desplegar; usa actualizaciones controladas y verifica compatibilidad con React y Vite.
+- Mantén los `package-lock.json` versionados para reproducibilidad.
+- El flujo `.github/workflows/security.yml` ejecuta lint, pruebas, `npm run audit` y publica los SBOM como artefactos de la ejecución.
 
 ### 7.4. Escaneo controlado
 
@@ -394,16 +448,17 @@ Implementa tests (Jest/Supertest en backend; Vitest/Testing Library en frontend)
 
 ## 8. Resumen de acciones inmediatas para MITIS
 
-| Prioridad | Acción | Archivos afectados |
-|-----------|--------|-------------------|
-| Alta | Reemplazar `sessionStorage` del token por cookie `HttpOnly` + sesión opaca en PostgreSQL. | `auth.routes.js`, `AuthContext.jsx`, `sessionStorage.js`, schema SQL |
-| Alta | Endurecer CORS con lista blanca de orígenes y `credentials: true` controlado. | `server.js` |
-| Alta | Rate limiting específico en login y recuperación de contraseña. | `server.js`, `auth.routes.js` |
-| Media | Configurar CSP explícita en Helmet y validar en staging. | `server.js` |
-| Media | Añadir validación Joi a `query` y `params` en rutas críticas. | `*.routes.js`, `validate.js` |
-| Media | Implementar rotación de sesión y logout server-side. | `auth.routes.js`, schema SQL |
-| Baja | Añadir nonces/hashes a CSP si se incorporan scripts de terceros. | `server.js`, `index.html` |
-| Baja | Auditar dependencias y mantener SBOM. | `package.json`, CI/CD |
+| Prioridad | Acción | Estado | Archivos afectados |
+|-----------|--------|--------|-------------------|
+| Alta | Reemplazar `sessionStorage` del token por cookie `HttpOnly` + sesión opaca en PostgreSQL. | Implementado (`sesiones_activas` + `verifyJWT.resolveSession`). | `auth.routes.js`, `verifyJWT.js`, `AuthContext.jsx` |
+| Alta | Endurecer CORS con lista blanca de orígenes y `credentials: true` controlado. | Implementado (§4.4). | `server.js` |
+| Alta | Rate limiting específico en login, registro, recuperación y cambios de cuenta. | Implementado (§2.4), en `/api/v1` y en el alias `/api`. | `server.js` |
+| Alta | Verificación anti-bot en el registro y RLS que aísla sesiones anónimas. | Implementado (§2.5 y migración `20261216120000`). | `verifyTurnstile.js`, `auth.routes.js`, `supabase/migrations` |
+| Media | Configurar CSP explícita en Helmet y validar en staging. | Implementado (incluye `challenges.cloudflare.com` en `scriptSrc`, `connectSrc` y `frameSrc`). | `server.js` |
+| Media | Añadir validación Joi a `query` y `params` en rutas críticas. | Implementado (§3.3): rutas auditadas y `GET /orders/:id` añade además `verifyJWT` + filtro por organización. | `*.routes.js`, `validate.js`, `payment.routes.js` |
+| Media | Implementar rotación de sesión y logout server-side. | Parcial: `POST /auth/logout` invalida la sesión opaca y los cambios de contraseña cierran las demás sesiones. | `auth.routes.js`, schema SQL |
+| Baja | Añadir nonces/hashes a CSP si se incorporan scripts de terceros. | Implementado sin nonces (§4.3): meta CSP en el build del SPA con Turnstile y PayPal por origen; los nonces quedan reservados para scripts inline propios. | `Frontend/build/csp.js`, `Frontend/vite.config.js` |
+| Baja | Auditar dependencias y mantener SBOM. | Implementado (§7.3): `npm run audit` y `npm run sbom` en ambos paquetes, 0 vulnerabilidades de producción y CI en `.github/workflows/security.yml`. | `package.json`, CI/CD |
 
 ---
 

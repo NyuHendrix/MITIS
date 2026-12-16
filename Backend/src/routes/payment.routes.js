@@ -163,8 +163,8 @@ router.post('/payments/paypal/capture-order', verifyJWT, async (req, res) => {
   if (error) return res.status(400).json({ mensaje: 'La orden no es válida.' });
 
   const { rows } = await db.query(
-    'SELECT * FROM orders WHERE id = $1 AND provider = $2',
-    [value.orderId, 'paypal']
+    'SELECT * FROM orders WHERE id = $1 AND provider = $2 AND organizacion_id = $3',
+    [value.orderId, 'paypal', req.usuario.organizacion_id]
   );
   if (!rows[0]) return res.status(404).json({ mensaje: 'Orden no encontrada.' });
   if (rows[0].provider_ref !== value.paypalOrderId) {
@@ -240,13 +240,17 @@ router.post('/payments/paypal/webhook', async (req, res) => {
   return res.json({ received: true });
 });
 
-router.get('/orders/:id', async (req, res) => {
+// Requiere sesión y filtra por organización: una orden solo es visible para el
+// tenant que la creó (antes se consultaba por id sin autenticación).
+router.get('/orders/:id', verifyJWT, async (req, res) => {
   const schema = Joi.object({ id: Joi.string().guid().required() });
   const { error, value } = schema.validate(req.params);
   if (error) return res.status(400).json({ mensaje: 'La orden no es válida.' });
   const { rows } = await db.query(
-    'SELECT id, provider, provider_ref, amount, currency, status, created_at FROM orders WHERE id = $1',
-    [value.id]
+    `SELECT id, provider, provider_ref, amount, currency, status, created_at
+     FROM orders
+     WHERE id = $1 AND organizacion_id = $2`,
+    [value.id, req.usuario.organizacion_id]
   );
   if (!rows[0]) return res.status(404).json({ mensaje: 'Orden no encontrada.' });
   return res.json(rows[0]);

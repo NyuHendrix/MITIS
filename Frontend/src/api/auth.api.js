@@ -42,7 +42,8 @@ export const authApi = {
       termsAccepted: payload.terms,
       privacyAccepted: payload.privacy,
       aiRecommendations: payload.ai,
-      monthlyReport: payload.monthlyReport
+      monthlyReport: payload.monthlyReport,
+      ...(payload.turnstileToken ? { turnstileToken: payload.turnstileToken } : {})
     });
   },
   googleLogin: (accessToken) => httpClient.post('/auth/oauth/google', { accessToken }),

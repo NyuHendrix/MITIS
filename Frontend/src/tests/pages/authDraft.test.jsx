@@ -32,6 +32,8 @@ function LegalPage() {
 }
 
 describe('authentication form drafts', () => {
+  // `user.type` escribe carácter por carácter sobre seis campos en jsdom; el margen
+  // por defecto (5 s) se agota cuando la suite completa corre en paralelo.
   test('restores registration progress after navigating to a legal document without storing passwords', async () => {
     const user = userEvent.setup();
     render(
@@ -78,7 +80,7 @@ describe('authentication form drafts', () => {
     expect(savedDraft.step).toBe(1);
     expect(savedDraft.form).not.toHaveProperty('password');
     expect(savedDraft.form).not.toHaveProperty('confirmation');
-  });
+  }, 20000);
 
   test('restores the login email but never persists the password', async () => {
     const user = userEvent.setup();
