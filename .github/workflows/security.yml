@@ -13,20 +13,6 @@ jobs:
   backend:
     name: Backend (lint, pruebas, auditoría, SBOM)
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:15
-        env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U test -d test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     defaults:
       run:
         working-directory: Backend
@@ -39,6 +25,8 @@ jobs:
           cache-dependency-path: Backend/package-lock.json
       - run: npm ci
       - run: npm run lint
+      # Sin contenedor de PostgreSQL: las pruebas unitarias mockean
+      # src/config/db.js y solo necesitan que estas variables existan.
       - run: npm test
         env:
           DATABASE_URL: postgresql://test:test@localhost:5432/test
@@ -55,20 +43,6 @@ jobs:
   frontend:
     name: Frontend (lint, pruebas, build, auditoría, SBOM)
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:15
-        env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U test -d test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     defaults:
       run:
         working-directory: Frontend
@@ -82,9 +56,6 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
-        env:
-          DATABASE_URL: postgresql://test:test@localhost:5432/test
-          JWT_SECRET: test-jwt-secret-for-ci-only
       - run: npm run build
       - run: npm run audit
       - run: npm run sbom
