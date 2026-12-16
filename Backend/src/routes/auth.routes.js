@@ -21,6 +21,12 @@ function hashUa(ua) {
 }
 
 async function crearSesion(usuario, req) {
+  // Quitar cualquier sesión activa previa de este usuario: un login nuevo deja
+  // solo la sesión actual (evita sesiones activas duplicadas o huérfanas).
+  await db.query(
+    'UPDATE sesiones_activas SET activa = false WHERE usuario_id = $1 AND activa = true',
+    [usuario.id]
+  );
   await db.query(
     'DELETE FROM sesiones_activas WHERE usuario_id = $1 AND expira_en < now()',
     [usuario.id]

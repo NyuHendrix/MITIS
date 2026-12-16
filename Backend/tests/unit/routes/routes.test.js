@@ -211,15 +211,20 @@ describe('API routes', () => {
 
   test('login verifies the password and returns no password hash', async () => {
     const passwordHash = await bcrypt.hash('correct-password', 4);
-    db.query.mockResolvedValue({
-      rows: [{
-        id: userId,
-        organizacion_id: organizationId,
-        email: 'admin@example.com',
-        password_hash: passwordHash,
-        rol: 'admin',
-      }],
-    });
+    db.query
+      .mockResolvedValueOnce({
+        rows: [{
+          id: userId,
+          organizacion_id: organizationId,
+          email: 'admin@example.com',
+          password_hash: passwordHash,
+          rol: 'admin',
+        }],
+      })
+      // crearSesion: inactivar sesiones previas, borrar expiradas, insertar nueva
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ id: 'opaque-session-id' }] });
 
     const response = await request(app)
       .post('/api/v1/auth/login')
@@ -244,7 +249,11 @@ describe('API routes', () => {
           rol: 'admin',
         }],
       })
+      // crearSesion: inactivar sesiones previas
       .mockResolvedValueOnce({ rows: [] })
+      // crearSesion: borrar expiradas
+      .mockResolvedValueOnce({ rows: [] })
+      // crearSesion: insertar nueva sesión
       .mockResolvedValueOnce({ rows: [{ id: 'opaque-session-id' }] });
 
     const response = await request(app)
@@ -365,7 +374,11 @@ describe('API routes', () => {
       .mockResolvedValueOnce({
         rows: [{ id: userId, organizacion_id: organizationId, email: 'admin@example.com' }],
       })
+      // crearSesion: inactivar sesiones previas
       .mockResolvedValueOnce({ rows: [] })
+      // crearSesion: borrar expiradas
+      .mockResolvedValueOnce({ rows: [] })
+      // crearSesion: insertar nueva sesión
       .mockResolvedValueOnce({ rows: [{ id: 'opaque-session-id' }] });
 
     const response = await request(app)
