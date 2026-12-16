@@ -9,16 +9,41 @@ on:
 permissions:
   contents: read
 
+# Evita ejecuciones duplicadas del mismo ref. En pull_request se cancela la
+# ejecución anterior; en main no, para conservar el historial de cada push.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # Solo en pull_request: compara las dependencias que introduce el PR y
+  # bloquea el merge si aparecen vulnerabilidades altas o críticas
+  # (GobernanzaMitis.md: "las críticas y altas bloquean el merge").
+  dependency-review:
+    name: Revisión de dependencias (altas y críticas bloquean)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4.9.0
+        with:
+          fail-on-severity: high
+
   backend:
     name: Backend (lint, pruebas, auditoría, SBOM)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: Backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -33,7 +58,7 @@ jobs:
           JWT_SECRET: test-jwt-secret-for-ci-only
       - run: npm run audit
       - run: npm run sbom
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: sbom-backend
@@ -43,12 +68,15 @@ jobs:
   frontend:
     name: Frontend (lint, pruebas, build, auditoría, SBOM)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: Frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -59,7 +87,7 @@ jobs:
       - run: npm run build
       - run: npm run audit
       - run: npm run sbom
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: sbom-frontend
