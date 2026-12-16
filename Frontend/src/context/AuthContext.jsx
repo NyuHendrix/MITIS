@@ -160,8 +160,8 @@ export function AuthProvider({ children }) {
     };
   }, [refreshSession]);
 
-  const login = useCallback(async (email, password) => {
-    const body = getResponseBody(await authApi.login({ email, password }));
+  const login = useCallback(async (payload) => {
+    const body = getResponseBody(await authApi.login(payload));
     const currentUser = getResponseUser(body);
     // El backend establece la cookie HttpOnly automáticamente (withCredentials).
     // El access token en body es opcional para transición; no lo persistimos.
