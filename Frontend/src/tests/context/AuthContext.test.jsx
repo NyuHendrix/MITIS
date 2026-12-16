@@ -10,6 +10,14 @@ const authApi = vi.hoisted(() => ({
 
 vi.mock('../../api/auth.api.js', () => ({ authApi }));
 vi.mock('../../api/httpClient.js', () => ({ setSessionExpiredHandler: vi.fn() }));
+// AuthProvider se suscribe a Supabase Auth, pero la app funciona sin Supabase
+// configurado (login por email y contraseña). El mock evita depender del .env
+// local, que en CI no existe.
+vi.mock('../../services/supabaseAuth.js', () => ({
+  subscribeToAuthStateChange: vi.fn(() => vi.fn()),
+  unsubscribeFromAuthStateChange: vi.fn(),
+  signOutGlobal: vi.fn()
+}));
 
 import { AuthProvider, useAuth } from '../../context/AuthContext.jsx';
 import { ROLES } from '../../utils/roles.js';
