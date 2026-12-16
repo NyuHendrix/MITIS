@@ -7,8 +7,8 @@ const esquema = Joi.object({
   hasta: fecha.required(),
 });
 
-async function ejecutar({ organizacionId, accion, parametros }) {
-  exigirAccion(accion, 'cierre_preliminar', 'alcance');
+async function ejecutar({ organizacionId, accion, parametros, colaborar }) {
+  exigirAccion(accion, 'cierre_preliminar', 'cierre_completo', 'alcance');
 
   if (accion === 'alcance') {
     return {
@@ -36,6 +36,22 @@ async function ejecutar({ organizacionId, accion, parametros }) {
 
   const { desde, hasta } = validar(esquema, parametros);
   validarRango(desde, hasta);
+
+  if (accion === 'cierre_completo') {
+    const [base, margenes, reportes] = await Promise.all([
+      ejecutar({ organizacionId, accion: 'cierre_preliminar', parametros: { desde, hasta } }),
+      colaborar ? colaborar('analista_margenes', 'analizar', { desde, hasta }).catch((e) => ({ error: e.message })) : null,
+      colaborar ? colaborar('analista_reportes', 'resumen', { desde, hasta }).catch((e) => ({ error: e.message })) : null,
+    ]);
+    return {
+      ...base,
+      accion: 'cierre_completo',
+      colaboracion: {
+        analista_margenes: margenes,
+        analista_reportes: reportes,
+      },
+    };
+  }
   const [ventasResult, balanceResult] = await Promise.all([
     db.query(
     `SELECT COUNT(*) AS cantidad_ventas,

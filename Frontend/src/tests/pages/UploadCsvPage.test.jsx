@@ -30,8 +30,10 @@ describe('UploadCsvPage', () => {
     fireEvent.change(container.querySelector('input[type="file"]'), { target: { files: [file] } });
 
     await screen.findByText('1 filas · 3 columnas');
+    expect(screen.getByText('Previsualización del archivo')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Continuar al mapeo/ }));
     await user.click(screen.getByRole('button', { name: /Revisar carga/ }));
+    expect(screen.getByText('Previsualización del documento a crear')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Confirmar e importar/ }));
 
     await waitFor(() => expect(confirm).toHaveBeenCalledWith({

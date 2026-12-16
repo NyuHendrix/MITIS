@@ -161,6 +161,28 @@ export default function UploadCsvPage() {
             <Sparkles size={16} />
             <div><strong>Revisaremos el formato antes de guardar</strong><p>Podrás asignar las columnas y corregir filas que no sean válidas.</p></div>
           </aside>
+          {csv && (
+            <div className="csv-map-panel" style={{ gridColumn: '1 / -1' }}>
+              <div className="csv-preview-heading">
+                <strong>Previsualización del archivo</strong>
+                <span>Mostrando {Math.min(csv.rows.length, 5)} de {csv.rows.length} filas</span>
+              </div>
+              <div className="agent-mapping csv-preview-table">
+                <table className="mitis-table">
+                  <thead>
+                    <tr>{csv.headers.map((header, idx) => <th key={idx}>{header || `Columna ${idx + 1}`}</th>)}</tr>
+                  </thead>
+                  <tbody>
+                    {csv.rows.slice(0, 5).map((row, rIdx) => (
+                      <tr key={rIdx}>
+                        {csv.headers.map((_, cIdx) => <td key={cIdx}>{row[cIdx] ?? '—'}</td>)}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </section>
       )}
 
@@ -232,6 +254,30 @@ export default function UploadCsvPage() {
               <p><strong>{file?.name}</strong></p>
               <p>{validRows.length} ventas listas para importar{invalidRows.length ? ` · ${invalidRows.length} filas se omitirán por errores` : ''}.</p>
               <p>Los productos nuevos se agregarán a tu catálogo. Las ventas se guardarán en tu empresa.</p>
+              <div className="csv-preview-heading" style={{ width: '100%', marginTop: '1rem' }}>
+                <strong>Previsualización del documento a crear</strong>
+                <span>
+                  {validRows.reduce((acc, row) => acc + (row.venta.cantidad || 0), 0)} unidades · Total{' '}
+                  {validRows.reduce((acc, row) => acc + (row.venta.precio_total || 0), 0).toFixed(2)}
+                </span>
+              </div>
+              <div className="agent-mapping csv-preview-table" style={{ width: '100%' }}>
+                <table className="mitis-table">
+                  <thead>
+                    <tr><th>Producto</th><th>Cantidad</th><th>Total</th><th>Fecha</th></tr>
+                  </thead>
+                  <tbody>
+                    {validRows.slice(0, 8).map((row) => (
+                      <tr key={row.fila}>
+                        <td>{row.venta.producto}</td>
+                        <td>{row.venta.cantidad}</td>
+                        <td>{row.venta.precio_total.toFixed(2)}</td>
+                        <td>{row.venta.fecha || 'Sin fecha'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
               {invalidRows.length > 0 && <button type="button" className="mitis-button secondary" onClick={downloadInvalid}><Download size={14} /> Descargar filas con errores</button>}
             </>
           )}

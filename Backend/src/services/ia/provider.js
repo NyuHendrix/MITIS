@@ -22,6 +22,7 @@ function resolverProveedor(opciones = {}) {
 function claveProveedor(nombre) {
   if (env.aiKeys && env.aiKeys[nombre]) return env.aiKeys[nombre];
   if (nombre === 'deepseek' && env.deepseek?.apiKey) return env.deepseek.apiKey;
+  if (nombre === 'cloudflare' && env.cloudflare?.apiToken) return env.cloudflare.apiToken;
   if (normalizarProveedor(env.aiProvider) === nombre && env.aiApiKey) return env.aiApiKey;
   return '';
 }
@@ -36,7 +37,7 @@ function modeloChat(nombre, opciones = {}) {
 function modeloCapacidad(nombre, tipo, opciones = {}) {
   const variable = tipo === 'vision'
     ? (env.aiVisionModels?.[nombre] || (nombre === env.aiProvider ? env.aiVisionModel : ''))
-    : env.aiImageModel;
+    : (nombre === 'cloudflare' ? env.cloudflare?.imageModel : env.aiImageModel);
   const predeterminado = tipo === 'vision'
     ? PROVEEDORES[nombre].modeloVision
     : PROVEEDORES[nombre].modeloImagen;
@@ -253,22 +254,88 @@ async function visionCompletion({ prompt, imagenes = [], ...opciones } = {}) {
   return content;
 }
 
+async function resolverProveedorImagen(opciones = {}) {
+  const nombre = await proveedorParaSolicitud(opciones);
+  if (modeloCapacidad(nombre, 'imagen', opciones) && claveProveedor(nombre)) {
+    if (nombre !== 'cloudflare' || env.cloudflare?.accountId) {
+      return nombre;
+    }
+  }
+  if (!opciones.proveedor && env.cloudflare?.accountId && claveProveedor('cloudflare')) {
+    return 'cloudflare';
+  }
+  return nombre;
+}
+
 async function disponibleImagen(opciones = {}) {
   try {
-    const nombre = await proveedorParaSolicitud(opciones);
+    const nombre = await resolverProveedorImagen(opciones);
+    if (nombre === 'cloudflare' && !env.cloudflare?.accountId) return false;
     return Boolean(modeloCapacidad(nombre, 'imagen', opciones) && claveProveedor(nombre));
   } catch {
     return false;
   }
 }
 
+async function generarImagenCloudflare(prompt, modelo, opciones = {}) {
+  const accountId = env.cloudflare?.accountId;
+  const apiKey = opciones.apiKey || claveProveedor('cloudflare');
+  if (!accountId || !apiKey) {
+    throw crearErrorProveedor('Faltan CLOUDFLARE_ACCOUNT_ID o CLOUDFLARE_API_TOKEN para generar imágenes.', 503);
+  }
+  const url = `${PROVEEDORES.cloudflare.baseUrl}/accounts/${accountId}/ai/run/${modelo}`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      prompt,
+      steps: opciones.steps || 4,
+    }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+
+  if (!response.ok) {
+    throw crearErrorProveedor(`Error en Cloudflare Workers AI (${response.status}).`, 502);
+  }
+
+  const contentType = response.headers.get('content-type') || '';
+  let b64Json;
+  if (contentType.includes('application/json')) {
+    const data = await response.json();
+    b64Json = data?.result?.image || data?.data?.[0]?.b64_json || null;
+  } else {
+    const buffer = Buffer.from(await response.arrayBuffer());
+    b64Json = buffer.toString('base64');
+  }
+
+  if (!b64Json) {
+    throw new Error('Cloudflare Workers AI no devolvió una imagen válida.');
+  }
+
+  return {
+    proveedor: 'cloudflare',
+    modelo,
+    b64_json: b64Json,
+    url: null,
+  };
+}
+
 async function generarImagen(prompt, opciones = {}) {
-  const nombre = await proveedorParaSolicitud(opciones);
+  const nombre = await resolverProveedorImagen(opciones);
   const modelo = modeloCapacidad(nombre, 'imagen', opciones);
   if (!modelo) {
     throw crearErrorProveedor(
       'No hay modelo de imagen configurado para el proveedor de IA. Defina AI_IMAGE_MODEL.',
       503
+    );
+  }
+
+  if (nombre === 'cloudflare') {
+    return solicitudConCuota(nombre, [{ role: 'user', content: prompt }], 1000, () =>
+      generarImagenCloudflare(prompt, modelo, opciones)
     );
   }
 

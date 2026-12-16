@@ -134,6 +134,16 @@ module.exports = {
     maxTokens: Number(process.env.DEEPSEEK_MAX_TOKENS ?? 2048),
     timeoutMs: Number(process.env.DEEPSEEK_TIMEOUT_MS ?? 30000),
   },
+  cloudflare: {
+    accountId: process.env.CLOUDFLARE_ACCOUNT_ID || '',
+    apiToken: process.env.CLOUDFLARE_API_TOKEN || '',
+    imageModel: process.env.CLOUDFLARE_IMAGE_MODEL || '@cf/black-forest-labs/flux-1-schnell',
+  },
+  elevenlabs: {
+    apiKey: process.env.ELEVENLABS_API_KEY || '',
+    voiceId: process.env.ELEVENLABS_VOICE_ID || 'EXAVITQu4vr4xnSDxMaL',
+    modelId: process.env.ELEVENLABS_MODEL_ID || 'eleven_multilingual_v2',
+  },
   imap: {
     host: process.env.IMAP_HOST || '',
     port: Number(process.env.IMAP_PORT ?? 993),
