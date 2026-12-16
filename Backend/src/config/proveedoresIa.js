@@ -60,6 +60,14 @@ const PROVEEDORES = {
     alias: ['gemini', 'google', 'google-gemini'],
     limites: LIMITES_IA.GEMINI,
   },
+  cloudflare: {
+    baseUrl: 'https://api.cloudflare.com/client/v4',
+    modeloDefault: '@cf/meta/llama-3.1-8b-instruct',
+    modeloVision: null,
+    modeloImagen: '@cf/black-forest-labs/flux-1-schnell',
+    variableClave: 'CLOUDFLARE_API_TOKEN',
+    alias: ['cloudflare', 'cf', 'workers-ai', 'cloudflare-ai'],
+  },
 };
 
 const ORDEN_PREFERENCIA = ['openai', 'kimi', 'groq', 'gemini', 'openrouter', 'anthropic'];

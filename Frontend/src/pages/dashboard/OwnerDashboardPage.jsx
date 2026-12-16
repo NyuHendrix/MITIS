@@ -11,6 +11,8 @@ import {
   LogOut,
   Package,
   RefreshCw,
+  Send,
+  ShieldCheck,
   ShoppingBag,
   WalletCards
 } from 'lucide-react';
@@ -256,6 +258,22 @@ export default function OwnerDashboardPage() {
               <p>Ventas y comprobantes del periodo, listos para revisar.</p>
             </div>
             <Link className="pyme-report-button" to="/reportes">Ver reportes <ArrowRight size={15} aria-hidden="true" /></Link>
+          </section>
+
+          <section className="pyme-side-card pyme-side-card--cpa" aria-label="Sección exclusiva CPA y Hacienda">
+            <span className="pyme-side-card__icon"><ShieldCheck size={18} aria-hidden="true" /></span>
+            <div className="pyme-side-card__heading">
+              <h2>CPA y Envío a Hacienda</h2>
+              <p>Sección exclusiva para tu contador y declaración directa ante el Ministerio de Hacienda.</p>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%' }}>
+              <Link className="pyme-report-button" to="/hacienda">
+                <Send size={14} aria-hidden="true" /> Enviar a Hacienda <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+              <Link className="pyme-side-card__link" to="/reportes">
+                Paquete contable CPA <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            </div>
           </section>
         </aside>
       </div>

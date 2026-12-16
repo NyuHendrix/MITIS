@@ -7,6 +7,7 @@ const welcome = 'Hola, soy Breidy. ¿En qué puedo ayudarte?';
 
 export default function VoiceAssistant() {
   const recognitionRef = useRef(null);
+  const audioRef = useRef(null);
   const [open, setOpen] = useState(false);
   const [listening, setListening] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -18,10 +19,24 @@ export default function VoiceAssistant() {
 
   useEffect(() => () => {
     recognitionRef.current?.abort();
+    audioRef.current?.pause();
     window.speechSynthesis?.cancel();
   }, []);
 
-  const speak = (text) => {
+  const speak = (text, audioBase64, audioMimeType = 'audio/mpeg') => {
+    audioRef.current?.pause();
+    if (audioBase64) {
+      const audio = new Audio(`data:${audioMimeType};base64,${audioBase64}`);
+      audioRef.current = audio;
+      audio.onplay = () => setSpeaking(true);
+      audio.onended = () => setSpeaking(false);
+      audio.onerror = () => {
+        setSpeaking(false);
+        speak(text);
+      };
+      audio.play().catch(() => speak(text));
+      return;
+    }
     if (!('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
@@ -44,7 +59,7 @@ export default function VoiceAssistant() {
     try {
       const data = await voiceAssistantApi.ask(mensaje, previous);
       setMessages((items) => [...items, { role: 'assistant', content: data.respuesta }]);
-      speak(data.respuesta);
+      speak(data.respuesta, data.audioBase64, data.audioMimeType);
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -54,6 +69,7 @@ export default function VoiceAssistant() {
 
   const closeAssistant = () => {
     recognitionRef.current?.abort();
+    audioRef.current?.pause();
     window.speechSynthesis?.cancel();
     setListening(false);
     setSpeaking(false);

@@ -11,6 +11,7 @@ const embeddings = require('../services/ia/modelosLocal/embeddings');
 const pronostico = require('../services/ia/modelosLocal/pronostico');
 const mapeoColumnas = require('../services/ia/mapeoColumnas');
 const ragDocumentos = require('../services/ia/ragDocumentos');
+const { sugerirSiguientesPasos } = require('../services/agentes/compartido');
 
 function crearError(mensaje, status) {
   const error = new Error(mensaje);
@@ -56,10 +57,16 @@ async function registrarEjecucion({
   );
 }
 
-async function ejecutar({ codigo, accion, parametros, usuario, profundidad = 0 }) {
-  if (profundidad > 1) {
+async function ejecutar({ codigo, accion, parametros, usuario, profundidad = 0, visitados = new Set() }) {
+  if (profundidad > 3) {
     throw crearError('La delegación entre agentes excedió el límite permitido.', 400);
   }
+  const claveVisita = `${codigo}:${accion}`;
+  if (visitados.has(claveVisita)) {
+    throw crearError('Se detectó un ciclo de delegación entre agentes.', 400);
+  }
+  const siguientesVisitados = new Set(visitados);
+  siguientesVisitados.add(claveVisita);
   const definicion = agentes[codigo];
   if (!definicion) throw crearError('Agente no encontrado.', 404);
   const codigoDb = definicion.codigoDb || codigo;
@@ -92,6 +99,14 @@ async function ejecutar({ codigo, accion, parametros, usuario, profundidad = 0 }
       usuarioId: usuario.id,
       accion,
       parametros,
+      colaborar: (destinoCodigo, destinoAccion, destinoParametros = {}) => ejecutar({
+        codigo: destinoCodigo,
+        accion: destinoAccion,
+        parametros: destinoParametros,
+        usuario,
+        profundidad: profundidad + 1,
+        visitados: siguientesVisitados,
+      }),
     });
   } catch (error) {
     await registrarEjecucion({
@@ -112,6 +127,7 @@ async function ejecutar({ codigo, accion, parametros, usuario, profundidad = 0 }
       ...salida.delegacion,
       usuario,
       profundidad: profundidad + 1,
+      visitados: siguientesVisitados,
     });
     resultado = {
       agente: codigo,
@@ -119,6 +135,9 @@ async function ejecutar({ codigo, accion, parametros, usuario, profundidad = 0 }
       delegacion: salida.delegacion.agente,
       respuesta,
     };
+  }
+  if (resultado && typeof resultado === 'object' && !resultado.siguientes_pasos) {
+    resultado.siguientes_pasos = sugerirSiguientesPasos(codigo, { parametros });
   }
 
   let ia;
