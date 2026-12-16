@@ -7,7 +7,7 @@ const rbac = require('../middlewares/rbac');
 const validate = require('../middlewares/validate');
 
 const router = express.Router();
-const readRoles = ['admin', 'analista', 'vendedor', 'auditor'];
+const readRoles = ['admin', 'analista', 'vendedor', 'pyme', 'auditor'];
 const uuidSchema = Joi.string().guid().required();
 const dateSchema = Joi.date().iso();
 
@@ -25,7 +25,7 @@ const csvImportSchema = Joi.object({
     fecha: Joi.date().iso().allow(null).default(null),
     cantidad: Joi.number().integer().min(1).max(1000000).required(),
     precio_total: Joi.number().min(0).precision(2).required(),
-  }).unknown(false)).min(1).max(1000).required(),
+  }).unknown(false)).min(1).max(10000).required(),
 }).unknown(false);
 
 function normalizeProductName(name) {
@@ -153,7 +153,7 @@ router.get('/', verifyJWT, rbac(...readRoles), async (req, res) => {
 router.post(
   '/importar-csv',
   verifyJWT,
-  rbac('admin', 'vendedor'),
+  rbac('admin', 'vendedor', 'pyme'),
   validate(csvImportSchema),
   importCsvSales
 );
@@ -176,7 +176,7 @@ router.get('/:id', verifyJWT, rbac(...readRoles), validateId, async (req, res) =
 router.post(
   '/',
   verifyJWT,
-  rbac('admin', 'vendedor'),
+  rbac('admin', 'vendedor', 'pyme'),
   validate(saleSchema),
   async (req, res) => {
     const { producto_id, fecha = null, cantidad, precio_total, origen } = req.body;
@@ -207,5 +207,162 @@ router.post(
     return res.status(201).json(rows[0]);
   }
 );
+
+const assignCostsSchema = Joi.object({
+  costos: Joi.array().items(Joi.object({
+    producto_id: Joi.string().guid().required(),
+    costo_unitario: Joi.number().min(0).precision(2).required(),
+  }).unknown(false)).min(1).max(500).required(),
+}).unknown(false);
+
+router.post(
+  '/autocompletar-costos',
+  verifyJWT,
+  rbac('admin', 'vendedor', 'pyme'),
+  async (req, res) => {
+    const orgId = req.usuario.organizacion_id;
+    const client = await db.getClient();
+    try {
+      await client.query('BEGIN');
+      // Paso 1: Copiar costo_unitario desde catálogo de productos
+      const step1 = await client.query(
+        `UPDATE ventas v
+         SET costo_unitario = p.costo_unitario
+         FROM productos p
+         WHERE v.organizacion_id = $1
+           AND v.producto_id = p.id
+           AND p.organizacion_id = $1
+           AND v.costo_unitario IS NULL
+           AND p.costo_unitario IS NOT NULL`,
+        [orgId]
+      );
+
+      // Paso 2: Copiar desde la venta más reciente del mismo producto con costo_unitario
+      const step2 = await client.query(
+        `WITH ultimo_costo AS (
+           SELECT DISTINCT ON (producto_id) producto_id, costo_unitario
+           FROM ventas
+           WHERE organizacion_id = $1
+             AND costo_unitario IS NOT NULL
+             AND producto_id IS NOT NULL
+           ORDER BY producto_id, fecha DESC, created_at DESC
+         )
+         UPDATE ventas v
+         SET costo_unitario = uc.costo_unitario
+         FROM ultimo_costo uc
+         WHERE v.organizacion_id = $1
+           AND v.producto_id = uc.producto_id
+           AND v.costo_unitario IS NULL`,
+        [orgId]
+      );
+
+      // Paso 3: Listar productos que aún tienen ventas sin costo
+      const pending = await client.query(
+        `SELECT v.producto_id,
+                COALESCE(p.nombre, 'Sin producto') AS nombre,
+                COUNT(*)::int AS ventas_pendientes,
+                ROUND(AVG(v.precio_total / NULLIF(v.cantidad, 0))::numeric, 2) AS precio_promedio
+         FROM ventas v
+         LEFT JOIN productos p ON p.id = v.producto_id AND p.organizacion_id = v.organizacion_id
+         WHERE v.organizacion_id = $1
+           AND v.costo_unitario IS NULL
+           AND v.producto_id IS NOT NULL
+         GROUP BY v.producto_id, p.nombre
+         ORDER BY COUNT(*) DESC, p.nombre ASC`,
+        [orgId]
+      );
+
+      await client.query('COMMIT');
+      return res.json({
+        actualizadas: (step1.rowCount || 0) + (step2.rowCount || 0),
+        pendientes: pending.rows,
+      });
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+);
+
+router.post(
+  '/asignar-costos',
+  verifyJWT,
+  rbac('admin', 'vendedor', 'pyme'),
+  validate(assignCostsSchema),
+  async (req, res) => {
+    const orgId = req.usuario.organizacion_id;
+    const client = await db.getClient();
+    let actualizadas = 0;
+    try {
+      await client.query('BEGIN');
+      for (const item of req.body.costos) {
+        await client.query(
+          `UPDATE productos
+           SET costo_unitario = $3
+           WHERE id = $2 AND organizacion_id = $1`,
+          [orgId, item.producto_id, item.costo_unitario]
+        );
+        const upd = await client.query(
+          `UPDATE ventas
+           SET costo_unitario = $3
+           WHERE organizacion_id = $1
+             AND producto_id = $2
+             AND costo_unitario IS NULL`,
+          [orgId, item.producto_id, item.costo_unitario]
+        );
+        actualizadas += upd.rowCount || 0;
+      }
+      await client.query('COMMIT');
+      return res.json({ actualizadas });
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+);
+
+router.get('/cargas', verifyJWT, rbac('admin', 'vendedor', 'pyme'), async (req, res) => {
+  const { rows } = await db.query(
+    `SELECT id, archivo, filas_validas, estado, created_at
+     FROM cargas_csv
+     WHERE organizacion_id = $1
+     ORDER BY created_at DESC
+     LIMIT 50`,
+    [req.usuario.organizacion_id]
+  );
+  return res.json(rows);
+});
+
+router.delete('/cargas/:id', verifyJWT, rbac('admin', 'pyme'), async (req, res) => {
+  const params = Joi.object({ id: uuidSchema }).validate(req.params);
+  if (params.error) return res.status(400).json({ mensaje: 'ID de carga inválido.' });
+  const client = await db.getClient();
+  try {
+    await client.query('BEGIN');
+    const delSales = await client.query(
+      `DELETE FROM ventas WHERE organizacion_id = $1 AND carga_id = $2`,
+      [req.usuario.organizacion_id, params.value.id]
+    );
+    const delCarga = await client.query(
+      `DELETE FROM cargas_csv WHERE organizacion_id = $1 AND id = $2`,
+      [req.usuario.organizacion_id, params.value.id]
+    );
+    if (!delCarga.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ mensaje: 'Carga CSV no encontrada.' });
+    }
+    await client.query('COMMIT');
+    return res.json({ revertida: true, ventasEliminadas: delSales.rowCount || 0 });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+});
 
 module.exports = router;

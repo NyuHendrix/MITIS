@@ -181,4 +181,65 @@ router.patch('/ai/token-requests/:id', verifyJWT, rbac('admin'), async (req, res
   return res.json(result);
 });
 
+router.get('/organizaciones', verifyJWT, rbac('admin'), async (req, res) => {
+  const { rows } = await db.query(
+    `SELECT id, nombre, plan, created_at
+     FROM organizaciones
+     ORDER BY created_at DESC`
+  );
+  return res.json(rows);
+});
+
+router.post('/organizaciones', verifyJWT, rbac('admin'), async (req, res) => {
+  const schema = Joi.object({
+    nombre: Joi.string().trim().min(2).max(150).required(),
+    plan: Joi.string().trim().max(50).default('basico'),
+  }).unknown(false);
+  const { error, value } = schema.validate(req.body);
+  if (error) return res.status(400).json({ mensaje: error.message });
+
+  const { rows } = await db.query(
+    `INSERT INTO organizaciones (nombre, plan)
+     VALUES ($1, $2)
+     RETURNING id, nombre, plan, created_at`,
+    [value.nombre, value.plan]
+  );
+  return res.status(201).json(rows[0]);
+});
+
+router.patch('/organizaciones/:id', verifyJWT, rbac('admin'), async (req, res) => {
+  const params = Joi.object({ id: Joi.string().guid().required() }).validate(req.params);
+  const body = Joi.object({
+    nombre: Joi.string().trim().min(2).max(150),
+    plan: Joi.string().trim().max(50),
+  }).min(1).unknown(false).validate(req.body);
+  if (params.error || body.error) {
+    return res.status(400).json({ mensaje: 'Datos de organización inválidos.' });
+  }
+  const fields = [];
+  const values = [params.value.id];
+  if (body.value.nombre !== undefined) {
+    values.push(body.value.nombre);
+    fields.push(`nombre = $${values.length}`);
+  }
+  if (body.value.plan !== undefined) {
+    values.push(body.value.plan);
+    fields.push(`plan = $${values.length}`);
+  }
+  const { rows } = await db.query(
+    `UPDATE organizaciones SET ${fields.join(', ')} WHERE id = $1 RETURNING id, nombre, plan, created_at`,
+    values
+  );
+  if (!rows[0]) return res.status(404).json({ mensaje: 'Organización no encontrada.' });
+  return res.json(rows[0]);
+});
+
+router.delete('/organizaciones/:id', verifyJWT, rbac('admin'), async (req, res) => {
+  const params = Joi.object({ id: Joi.string().guid().required() }).validate(req.params);
+  if (params.error) return res.status(400).json({ mensaje: 'ID de organización inválido.' });
+  const { rowCount } = await db.query(`DELETE FROM organizaciones WHERE id = $1`, [params.value.id]);
+  if (!rowCount) return res.status(404).json({ mensaje: 'Organización no encontrada.' });
+  return res.json({ eliminada: true });
+});
+
 module.exports = router;

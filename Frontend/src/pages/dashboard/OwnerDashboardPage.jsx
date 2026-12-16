@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { metricsApi } from '../../api/metrics.api.js';
+import httpClient from '../../api/httpClient.js';
 import SalesTrendChart from '../../components/charts/SalesTrendChart.jsx';
 import ChannelShareChart from '../../components/charts/ChannelShareChart.jsx';
 import { formatCRC, formatPct } from '../../utils/formatters.js';
@@ -49,27 +50,30 @@ function MetricCard({ className = '', icon: Icon, label, value, detail, delta, d
 
 export default function OwnerDashboardPage() {
   const { user } = useAuth();
-  const [data, setData] = useState({ summary: null, trend: [], channels: [] });
+  const [data, setData] = useState({ summary: null, trend: [], channels: [], recentSales: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
-    setData({ summary: null, trend: [], channels: [] });
+    setData({ summary: null, trend: [], channels: [], recentSales: [] });
     try {
-      const [summary, trend, channels] = await Promise.all([
+      const [summary, trend, channels, sales] = await Promise.all([
         metricsApi.summary(),
         metricsApi.trend(),
-        metricsApi.channelShare()
+        metricsApi.channelShare(),
+        httpClient.get('/ventas').catch(() => [])
       ]);
+      const salesList = Array.isArray(sales) ? sales : (sales?.data || []);
       setData({
         summary,
         trend,
         channels: channels.map((channel, index) => ({
           ...channel,
           color: CHANNEL_COLORS[index % CHANNEL_COLORS.length]
-        }))
+        })),
+        recentSales: salesList.slice(0, 10)
       });
     } catch (requestError) {
       setError(requestError.message);
@@ -80,7 +84,7 @@ export default function OwnerDashboardPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const { summary, trend, channels } = data;
+  const { summary, trend, channels, recentSales } = data;
   const hasSales = trend.some((item) => Number(item.ventas) > 0);
   const name = user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'equipo';
   const missingCosts = Number(summary?.costCoverage?.missingCurrent || 0);
@@ -178,6 +182,41 @@ export default function OwnerDashboardPage() {
                 : <div className="pyme-no-data">Tus canales aparecerán aquí al registrar ventas.</div>}
             </article>
           </section>
+
+          <article className="pyme-panel" aria-label="Últimas ventas registradas">
+            <div className="pyme-panel__heading">
+              <div><span>Datos recientes</span><h2>Últimas ventas registradas</h2></div>
+              <Link to="/ventas/cargar" style={{ fontSize: '0.85rem', fontWeight: 600 }}>Cargar CSV →</Link>
+            </div>
+            {recentSales.length > 0 ? (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid var(--border, #e5e7eb)', textAlign: 'left' }}>
+                      <th style={{ padding: '0.5rem 0.75rem' }}>Producto</th>
+                      <th style={{ padding: '0.5rem 0.75rem' }}>Fecha</th>
+                      <th style={{ padding: '0.5rem 0.75rem', textAlign: 'right' }}>Cantidad</th>
+                      <th style={{ padding: '0.5rem 0.75rem', textAlign: 'right' }}>Total</th>
+                      <th style={{ padding: '0.5rem 0.75rem' }}>Origen</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recentSales.map((sale) => (
+                      <tr key={sale.id} style={{ borderBottom: '1px solid var(--border, #f3f4f6)' }}>
+                        <td style={{ padding: '0.55rem 0.75rem', fontWeight: 500 }}>{sale.producto_nombre || sale.producto || 'Producto'}</td>
+                        <td style={{ padding: '0.55rem 0.75rem' }}>{sale.fecha ? String(sale.fecha).slice(0, 10) : EMPTY}</td>
+                        <td style={{ padding: '0.55rem 0.75rem', textAlign: 'right' }}>{sale.cantidad}</td>
+                        <td style={{ padding: '0.55rem 0.75rem', textAlign: 'right', fontWeight: 600 }}>{formatCRC(Number(sale.precio_total || 0))}</td>
+                        <td style={{ padding: '0.55rem 0.75rem', textTransform: 'uppercase', fontSize: '0.78rem' }}>{sale.origen || 'csv'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="pyme-no-data">Aún no hay ventas registradas. Sube un archivo CSV para verlas aquí.</div>
+            )}
+          </article>
         </div>
 
         <aside className="pyme-dashboard__aside">

@@ -22,6 +22,8 @@ const adminNavigation = [
   { to: '/integraciones', label: 'Divisas', icon: 'link' },
   { to: '/reportes', label: 'Reportes', icon: 'doc' },
   { to: '/admin/usuarios', label: 'Usuarios y roles', icon: 'users' },
+  { to: '/admin/organizaciones', label: 'Organizaciones', icon: 'shield' },
+  { to: '/catalogo', label: 'Catálogo', icon: 'doc' },
   { to: '/admin/agentes', label: 'Agentes y accesos', icon: 'shield' },
   { to: '/admin/solicitudes', label: 'Solicitudes', icon: 'doc' },
   { to: '/admin/solicitudes-tokens', label: 'Tokens adicionales', icon: 'spark' },

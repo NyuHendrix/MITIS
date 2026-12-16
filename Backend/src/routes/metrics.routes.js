@@ -9,15 +9,18 @@ const readRoles = ['admin', 'analista', 'vendedor', 'pyme', 'auditor'];
 router.get('/summary', verifyJWT, rbac(...readRoles), async (req, res) => {
   const [summaryResult, topProductResult] = await Promise.all([
     db.query(
-    `WITH periodos AS (
-       SELECT date_trunc('month', CURRENT_DATE)::date AS actual,
-              (date_trunc('month', CURRENT_DATE) - interval '1 month')::date AS anterior,
-                (CURRENT_DATE + interval '1 day')::date AS fin_actual,
-                LEAST(
-                  (date_trunc('month', CURRENT_DATE) - interval '1 month'
-                    + EXTRACT(DAY FROM CURRENT_DATE)::integer * interval '1 day')::date,
-                  date_trunc('month', CURRENT_DATE)::date
-                ) AS fin_anterior
+    `WITH base_mes AS (
+       SELECT COALESCE(
+         date_trunc('month', (SELECT MAX(fecha) FROM ventas WHERE organizacion_id = $1)),
+         date_trunc('month', CURRENT_DATE)
+       )::date AS actual
+     ),
+     periodos AS (
+       SELECT actual,
+              (actual - interval '1 month')::date AS anterior,
+              (actual + interval '1 month')::date AS fin_actual,
+              actual AS fin_anterior
+       FROM base_mes
      )
      SELECT
          COALESCE(SUM(v.precio_total) FILTER (WHERE v.fecha >= p.actual AND v.fecha < p.fin_actual), 0) AS ventas_actuales,
@@ -34,12 +37,19 @@ router.get('/summary', verifyJWT, rbac(...readRoles), async (req, res) => {
       [req.usuario.organizacion_id]
     ),
     db.query(
-      `SELECT p.nombre, SUM(v.precio_total) AS ventas
-       FROM ventas v
+      `WITH base_mes AS (
+         SELECT COALESCE(
+           date_trunc('month', (SELECT MAX(fecha) FROM ventas WHERE organizacion_id = $1)),
+           date_trunc('month', CURRENT_DATE)
+         )::date AS actual
+       )
+       SELECT p.nombre, SUM(v.precio_total) AS ventas
+       FROM base_mes b
+       JOIN ventas v
+         ON v.organizacion_id = $1
+        AND v.fecha >= b.actual
+        AND v.fecha < (b.actual + interval '1 month')::date
        LEFT JOIN productos p ON p.id = v.producto_id AND p.organizacion_id = v.organizacion_id
-       WHERE v.organizacion_id = $1
-         AND v.fecha >= date_trunc('month', CURRENT_DATE)
-         AND v.fecha < CURRENT_DATE + interval '1 day'
        GROUP BY p.nombre
        ORDER BY SUM(v.precio_total) DESC
        LIMIT 1`,

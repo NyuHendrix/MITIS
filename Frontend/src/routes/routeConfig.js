@@ -64,6 +64,7 @@ export const ROUTES = [
   { path: '/reportes', layout: 'dashboard', roles: ['admin', 'client', 'auditor'], component: lazy(() => import('../pages/reports/ReportsPage.jsx')) },
   { path: '/reportes/generar', layout: 'dashboard', roles: ['admin', 'client'], component: lazy(() => import('../pages/reports/ReportGeneratorPage.jsx')) },
   { path: '/admin/usuarios', layout: 'dashboard', roles: ['admin'], component: lazy(() => import('../pages/admin/UsersPage.jsx')) },
+  { path: '/admin/organizaciones', layout: 'dashboard', roles: ['admin'], component: lazy(() => import('../pages/admin/OrganizationsPage.jsx')) },
   { path: '/admin/agentes', layout: 'dashboard', roles: ['admin'], component: lazy(() => import('../pages/admin/AgentsAdminPage.jsx')) },
   { path: '/admin/solicitudes', layout: 'dashboard', roles: ['admin'], component: lazy(() => import('../pages/admin/DataRequestsPage.jsx')) },
   { path: '/admin/solicitudes-tokens', layout: 'dashboard', roles: ['admin'], component: lazy(() => import('../pages/admin/TokenRequestsPage.jsx')) },

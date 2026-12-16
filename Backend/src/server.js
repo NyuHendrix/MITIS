@@ -109,6 +109,10 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
+app.get('/', (req, res) => {
+  res.json({ ok: true, service: 'MITIS Backend' });
+});
+
 app.use('/api/v1', routes);
 app.use('/api', routes);
 app.use('/api/v1/google/oauth', googleIntegrationRoutes);
