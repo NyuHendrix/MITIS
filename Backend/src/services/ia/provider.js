@@ -21,6 +21,7 @@ function resolverProveedor(opciones = {}) {
 
 function claveProveedor(nombre) {
   if (env.aiKeys && env.aiKeys[nombre]) return env.aiKeys[nombre];
+  if (nombre === 'deepseek' && env.deepseek?.apiKey) return env.deepseek.apiKey;
   if (normalizarProveedor(env.aiProvider) === nombre && env.aiApiKey) return env.aiApiKey;
   return '';
 }

@@ -126,4 +126,22 @@ module.exports = {
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET,
   googleWorkspaceRedirectUri: process.env.GOOGLE_WORKSPACE_REDIRECT_URI,
   tokenEncryptionKey: process.env.TOKEN_ENCRYPTION_KEY,
+  deepseek: {
+    apiKey: process.env.DEEPSEEK_API_KEY || '',
+    baseUrl: process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com',
+    model: process.env.DEEPSEEK_MODEL || 'deepseek-chat',
+    temperature: Number(process.env.DEEPSEEK_TEMPERATURE ?? 0.2),
+    maxTokens: Number(process.env.DEEPSEEK_MAX_TOKENS ?? 2048),
+    timeoutMs: Number(process.env.DEEPSEEK_TIMEOUT_MS ?? 30000),
+  },
+  imap: {
+    host: process.env.IMAP_HOST || '',
+    port: Number(process.env.IMAP_PORT ?? 993),
+    secure: process.env.IMAP_SECURE !== 'false',
+    user: process.env.IMAP_USER || '',
+    password: process.env.IMAP_PASSWORD || '',
+    mailbox: process.env.IMAP_MAILBOX || 'INBOX',
+    subjectFilter: process.env.IMAP_SUBJECT_FILTER || '',
+    fromFilter: process.env.IMAP_FROM_FILTER || '',
+  },
 };
