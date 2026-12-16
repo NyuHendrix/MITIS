@@ -127,7 +127,7 @@ export function AuthProvider({ children }) {
    * - USER_UPDATED: actualiza los datos del usuario en memoria.
    */
   useEffect(() => {
-    const unsubscribeSupabase = subscribeToAuthStateChange((event, supabaseSession) => {
+    const unsubscribeSupabase = subscribeToAuthStateChange((event) => {
       switch (event) {
         case 'SIGNED_OUT': {
           clearAllClientStorage();
