@@ -268,7 +268,12 @@ describe('API routes', () => {
 
   test('production sessions use secure cross-origin cookies for a separate frontend and API', async () => {
     const previousNodeEnv = env.nodeEnv;
+    const previousTurnstileSecret = env.turnstileSecretKey;
+    const previousFetch = global.fetch;
     env.nodeEnv = 'production';
+    env.turnstileSecretKey = 'turnstile-secret-test';
+    // En producción Turnstile falla cerrado sin secret; simulamos una verificación válida.
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
     const passwordHash = await bcrypt.hash('correct-password', 4);
     db.query
       .mockResolvedValueOnce({
@@ -280,13 +285,19 @@ describe('API routes', () => {
           rol: 'admin',
         }],
       })
+      // crearSesion: inactivar sesiones previas, borrar expiradas, insertar nueva
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ id: 'opaque-session-id' }] });
 
     try {
       const response = await request(app)
         .post('/api/v1/auth/login')
-        .send({ email: 'admin@example.com', password: 'correct-password' });
+        .send({
+          email: 'admin@example.com',
+          password: 'correct-password',
+          turnstileToken: 'test-turnstile-token',
+        });
 
       expect(response.status).toBe(200);
       expect(response.headers['set-cookie'][0]).toContain('__Host-mitis-session=opaque-session-id');
@@ -294,6 +305,8 @@ describe('API routes', () => {
       expect(response.headers['set-cookie'][0]).toContain('SameSite=None');
     } finally {
       env.nodeEnv = previousNodeEnv;
+      env.turnstileSecretKey = previousTurnstileSecret;
+      global.fetch = previousFetch;
     }
   });
 
