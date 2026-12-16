@@ -20,7 +20,7 @@ const pool = new Pool({
   connectionString: env.databaseUrl,
   ssl: env.dbSsl
     ? {
-        rejectUnauthorized: true,
+        rejectUnauthorized: Boolean(sslCa),
         ...(sslCa ? { ca: sslCa } : {}),
       }
     : false,

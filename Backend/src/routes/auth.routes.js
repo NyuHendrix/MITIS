@@ -21,6 +21,10 @@ function hashUa(ua) {
 }
 
 async function crearSesion(usuario, req) {
+  await db.query(
+    'DELETE FROM sesiones_activas WHERE usuario_id = $1 AND expira_en < now()',
+    [usuario.id]
+  );
   const { rows } = await db.query(
     `INSERT INTO sesiones_activas (usuario_id, organizacion_id, rol, expira_en, ip_hash, ua_hash)
      VALUES ($1, $2, $3, now() + interval '8 hours', $4, $5)

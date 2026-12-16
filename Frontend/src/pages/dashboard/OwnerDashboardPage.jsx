@@ -8,6 +8,7 @@ import {
   Bot,
   CalendarDays,
   FileText,
+  LogOut,
   Package,
   RefreshCw,
   ShoppingBag,
@@ -49,9 +50,10 @@ function MetricCard({ className = '', icon: Icon, label, value, detail, delta, d
 }
 
 export default function OwnerDashboardPage() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const [data, setData] = useState({ summary: null, trend: [], channels: [], recentSales: [] });
   const [loading, setLoading] = useState(true);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -106,6 +108,23 @@ export default function OwnerDashboardPage() {
           <button className="pyme-refresh" type="button" onClick={load} disabled={loading} aria-label="Actualizar panel">
             <RefreshCw size={15} className={loading ? 'currency-spin' : ''} />
             {loading ? 'Actualizando' : 'Actualizar'}
+          </button>
+          <button
+            className="pyme-refresh"
+            type="button"
+            onClick={async () => {
+              setLoggingOut(true);
+              try {
+                await logout();
+              } finally {
+                setLoggingOut(false);
+              }
+            }}
+            disabled={loggingOut}
+            aria-label="Cerrar sesión"
+          >
+            <LogOut size={15} />
+            {loggingOut ? 'Cerrando sesión' : 'Cerrar sesión'}
           </button>
         </div>
       </header>
