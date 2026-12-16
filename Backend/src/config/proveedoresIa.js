@@ -1,6 +1,14 @@
 const { LIMITES_IA } = require('./constants');
 
 const PROVEEDORES = {
+  deepseek: {
+    baseUrl: 'https://api.deepseek.com/v1',
+    modeloDefault: 'deepseek-chat',
+    modeloVision: null,
+    modeloImagen: null,
+    variableClave: 'DEEPSEEK_API_KEY',
+    alias: ['deepseek', 'deepseek-chat'],
+  },
   anthropic: {
     baseUrl: 'https://api.anthropic.com/v1',
     modeloDefault: 'claude-3-5-haiku-latest',
