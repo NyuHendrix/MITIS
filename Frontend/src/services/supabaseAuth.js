@@ -86,12 +86,17 @@ export async function clearSupabaseOAuthSession() {
  * Suscribe un callback a los cambios de estado de autenticación de Supabase.
  * Devuelve una función para cancelar la suscripción.
  * Eventos: SIGNED_IN, SIGNED_OUT, TOKEN_REFRESHED, USER_UPDATED, PASSWORD_RECOVERY.
+ * Si Supabase no está configurado devuelve una cancelación vacía: el inicio de
+ * sesión por email y contraseña no depende de Supabase y la app no debe romperse.
  */
 export function subscribeToAuthStateChange(callback) {
+  if (!supabase) {
+    return () => {};
+  }
   if (authStateSubscription) {
     authStateSubscription.data?.subscription?.unsubscribe?.();
   }
-  const { data } = getSupabaseClient().auth.onAuthStateChange((event, session) => {
+  const { data } = supabase.auth.onAuthStateChange((event, session) => {
     callback(event, session);
   });
   authStateSubscription = data;
