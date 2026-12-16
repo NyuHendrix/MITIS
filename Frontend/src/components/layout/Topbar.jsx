@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, Moon, Search, Sun } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { NAV_BY_ROLE } from '../../config/navigation.js';
-import { ROLE_LABELS, ROLES } from '../../utils/roles.js';
+import { ROLE_LABELS } from '../../utils/roles.js';
 import ElectricBorder from '../ElectricBorder.jsx';
 import CommandPalette from '../navigation/CommandPalette.jsx';
 import GooeyNav from '../GooeyNav.jsx';
@@ -54,9 +54,12 @@ export default function Topbar() {
     }
   };
 
+  const isAdminOrMaster = ['admin', 'admin_maestro'].includes(user?.role || '');
+  const isPymeOrMaster = ['pyme', 'admin_maestro'].includes(user?.role || '');
+
   const breidyRequest = (
     <button
-      className={`mitis-topbar__search${user?.role === ROLES.ADMIN ? ' mitis-topbar__search--electric' : ''}`}
+      className={`mitis-topbar__search${isAdminOrMaster ? ' mitis-topbar__search--electric' : ''}`}
       type="button"
       onClick={() => setOpen(true)}
     >
@@ -69,13 +72,13 @@ export default function Topbar() {
   return (
     <>
       <header className="mitis-topbar">
-        {user?.role === ROLES.PYME && (
+        {isPymeOrMaster && (
           <Link className="mitis-topbar__pyme-brand" to="/panel/cliente" aria-label="MITIS, inicio">
             <img src="/src/img/MITIS-Logo.jpeg" alt="" />
             <strong>MITIS</strong>
           </Link>
         )}
-        {user?.role === ROLES.ADMIN ? (
+        {isAdminOrMaster ? (
           <ElectricBorder
             className="mitis-topbar__electric"
             color="#7DF9D0"

@@ -6,12 +6,12 @@
 import { useAuth } from '../context/AuthContext.jsx';
 
 const ACTION_ROLES = {
-  upload: ['admin', 'collaborator', 'client'],
-  manageUsers: ['admin'],
-  manageCatalog: ['admin', 'collaborator'],
-  viewAudit: ['auditor', 'admin'],
-  manageReports: ['admin', 'client'],
-  viewReports: ['admin', 'client', 'auditor']
+  upload: ['admin', 'admin_maestro', 'collaborator', 'client'],
+  manageUsers: ['admin', 'admin_maestro'],
+  manageCatalog: ['admin', 'admin_maestro', 'collaborator'],
+  viewAudit: ['auditor', 'admin', 'admin_maestro'],
+  manageReports: ['admin', 'admin_maestro', 'client'],
+  viewReports: ['admin', 'admin_maestro', 'client', 'auditor']
 };
 
 export default function useRole() {
