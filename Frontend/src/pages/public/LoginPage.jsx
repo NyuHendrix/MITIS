@@ -20,7 +20,7 @@ import { beginGoogleOAuth, signOutGlobal } from '../../services/supabaseAuth.js'
 const LOGIN_DRAFT = 'login';
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, isAuthenticated, booting } = useAuth();
   const { notify } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -60,6 +60,14 @@ export default function LoginPage() {
     writeAuthDraft(LOGIN_DRAFT, { email: form.email });
   }, [form.email]);
 
+  // Si ya hay una sesión válida, no hay motivo para permanecer en la ruta de ingreso:
+  // llevar al usuario directamente a su panel para evitar bucles en /ingresar.
+  useEffect(() => {
+    if (!booting && isAuthenticated) {
+      navigate('/panel', { replace: true });
+    }
+  }, [booting, isAuthenticated, navigate]);
+
   const handleTurnstileToken = (token) => {
     setTurnstileToken(token);
     if (token) setTurnstileError('');
@@ -85,7 +93,9 @@ export default function LoginPage() {
       await login({ email: form.email, password: form.password, turnstileToken });
       clearAuthDraft(LOGIN_DRAFT);
       notify(COPY.welcomeBack);
-      navigate(location.state?.from?.pathname || '/panel', { replace: true });
+      const from = location.state?.from?.pathname;
+      const destino = from && from !== '/ingresar' && from !== '/login' ? from : '/panel';
+      navigate(destino, { replace: true });
     } catch (err) {
       setErrors({ form: err.message });
       // El token de Turnstile es de un solo uso: se solicita uno nuevo tras un error.
