@@ -50,13 +50,9 @@ privacidad; de lo contrario, no se envían datos a Kimi.
 
 ```
 proyectoFinal/
-├── Frontend/          # React 18 + Vite. Dashboard, agentes y reportes
-├── Backend/
-│   ├── src/           # API, modelos, controladores, middlewares, agentes
-│   ├── database/      # Scripts SQL complementarios
-│   ├── supabase/      # Configuracion, migraciones y seed local
-│   └── docs/          # Documentación técnica (API, seguridad, agentes, gobernanza)
-└── README.md
+├── Backend/           # API, modelos, agentes, datos, Supabase y documentación técnica
+│   └── .agents/       # Instrucciones y skills del proyecto
+└── Frontend/          # React 18 + Vite. Dashboard, agentes y reportes
 ```
 
 ---

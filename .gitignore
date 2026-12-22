@@ -17,3 +17,6 @@ coverage/
 
 # Local Netlify folder
 .netlify
+
+# Supabase CLI state
+Backend/supabase/.temp/
