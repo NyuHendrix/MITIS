@@ -1,14 +1,33 @@
 const path = require('path');
 const { ORDEN_PREFERENCIA, normalizarProveedor } = require('./proveedoresIa');
 
-require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
+const envPath = path.resolve(__dirname, '../../.env');
+const dotenvResult = require('dotenv').config({ path: envPath });
 
-const required = ['DATABASE_URL', 'JWT_SECRET'];
+// Fail with setup instructions before loading the rest of the application.
+if (dotenvResult.error && dotenvResult.error.code !== 'ENOENT') {
+  throw dotenvResult.error;
+}
+
+const required = ['DATABASE_URL', 'JWT_SECRET', 'JWT_REFRESH_SECRET'];
 required.forEach((key) => {
   if (!process.env[key]) {
-    throw new Error(`Falta la variable de entorno obligatoria: ${key}`);
+    throw new Error(
+      `Falta la variable de entorno obligatoria: ${key}. `
+      + `Crea ${envPath} copiando Backend/.env.example y configúrala.`,
+    );
   }
 });
+
+if (process.env.JWT_SECRET.length < 32) {
+  throw new Error('JWT_SECRET debe tener al menos 32 caracteres.');
+}
+if (process.env.JWT_REFRESH_SECRET.length < 32) {
+  throw new Error('JWT_REFRESH_SECRET debe tener al menos 32 caracteres.');
+}
+if (process.env.JWT_SECRET === process.env.JWT_REFRESH_SECRET) {
+  throw new Error('JWT_SECRET y JWT_REFRESH_SECRET deben ser distintos.');
+}
 
 if (!/^postgres(?:ql)?:\/\//i.test(process.env.DATABASE_URL)) {
   throw new Error('DATABASE_URL debe ser una cadena de conexión PostgreSQL (postgresql://...), no la URL HTTP de Supabase.');
@@ -37,9 +56,6 @@ if (nodeEnv === 'production') {
   const warnings = [];
   if (!process.env.TURNSTILE_SECRET_KEY) {
     warnings.push('TURNSTILE_SECRET_KEY no está configurado: el registro responderá 503 hasta configurarlo.');
-  }
-  if (String(process.env.JWT_SECRET || '').length < 32) {
-    warnings.push('JWT_SECRET es demasiado corto (mínimo recomendado: 32 caracteres).');
   }
   if (process.env.DB_SSL !== 'true') {
     warnings.push('DB_SSL no está activo: la conexión a PostgreSQL viajará sin TLS.');
@@ -91,6 +107,10 @@ module.exports = {
   frontendUrl: process.env.FRONTEND_URL || process.env.FRONTEND_ORIGIN || 'http://localhost:5173',
   databaseUrl: process.env.DATABASE_URL,
   dbSsl: process.env.DB_SSL === 'true',
+  jwtSecret: process.env.JWT_SECRET,
+  jwtRefreshSecret: process.env.JWT_REFRESH_SECRET,
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '15m',
+  jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
   supabaseUrl: process.env.SUPABASE_URL,
   supabaseAnonKey: process.env.SUPABASE_ANON_KEY,
   supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
@@ -100,8 +120,6 @@ module.exports = {
   paypalClientSecret: process.env.PAYPAL_CLIENT_SECRET,
   paypalWebhookId: process.env.PAYPAL_WEBHOOK_ID,
   paypalEnv: process.env.PAYPAL_ENV || 'sandbox',
-  jwtSecret: process.env.JWT_SECRET,
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
   turnstileSecretKey: process.env.TURNSTILE_SECRET_KEY || '',
   aiProvider,
   aiApiKey,

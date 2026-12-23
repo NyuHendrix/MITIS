@@ -1,4 +1,4 @@
-process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-hacienda-jwt-secret';
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-hacienda-jwt-secret-for-unit-tests';
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgresql://test:test@127.0.0.1:5432/test';
 
 jest.mock('../../../src/config/db', () => ({

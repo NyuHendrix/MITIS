@@ -108,6 +108,8 @@ app.use([
   '/api/auth/login',
   '/api/v1/auth/register',
   '/api/auth/register',
+  '/api/v1/auth/refresh',
+  '/api/auth/refresh',
   '/api/v1/auth/oauth/google',
   '/api/auth/oauth/google',
 ], authLimiter);

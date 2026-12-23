@@ -88,6 +88,12 @@ ALTER TABLE sesiones_activas ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE sesiones_activas FROM PUBLIC, anon, authenticated;
 ```
 
+El flujo JWT de acceso/renovación se añade de forma compatible con la cookie de sesión existente:
+
+- `JWT_SECRET` y `JWT_REFRESH_SECRET` deben ser distintos y tener al menos 32 caracteres; ambos se validan al iniciar el backend.
+- La cookie `mitis-refresh` (o `__Host-mitis-refresh` en producción) es HttpOnly, SameSite=Strict y Secure en producción. Su valor nunca se guarda en PostgreSQL: `refresh_tokens` conserva solo el SHA-256, el `user_id`, la familia, la expiración y el estado de revocación.
+- `POST /auth/refresh` rota el token dentro de una transacción. Si se presenta de nuevo un token revocado, invalida los tokens de esa familia. La migración aditiva es `supabase/migrations/add_jwt_auth.sql`; no altera `usuarios`.
+
 ### 2.3. Hashing de contraseñas
 
 MITIS ya usa `bcryptjs`. Asegúrate de que los parámetros sean apropiados:

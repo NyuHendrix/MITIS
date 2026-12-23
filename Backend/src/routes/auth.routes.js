@@ -1,6 +1,5 @@
 const express = require('express');
 const crypto = require('crypto');
-const jwt = require('jsonwebtoken');
 const Joi = require('joi');
 const db = require('../config/db');
 const env = require('../config/env');
@@ -9,6 +8,9 @@ const verifyJWT = require('../middlewares/verifyJWT');
 const verifyTurnstile = require('../middlewares/verifyTurnstile');
 const { comparePassword, DUMMY_PASSWORD_HASH, hashPassword } = require('../utils/passwordHash');
 const passwordResetEmail = require('../services/auth/passwordResetEmail.service');
+const { signAccessToken, hashToken } = require('../utils/jwt');
+const refreshTokens = require('../services/auth/refreshTokens.service');
+const auth = require('../middlewares/auth');
 
 const router = express.Router();
 
@@ -67,6 +69,29 @@ function clearSessionCookie(res) {
     httpOnly: true,
     secure: env.nodeEnv === 'production',
     sameSite: env.nodeEnv === 'production' ? 'none' : 'lax',
+  });
+}
+
+function refreshCookieName() {
+  return env.nodeEnv === 'production' ? '__Host-mitis-refresh' : 'mitis-refresh';
+}
+
+function setRefreshCookie(res, token, expiresAt) {
+  res.cookie(refreshCookieName(), token, {
+    httpOnly: true,
+    secure: env.nodeEnv === 'production',
+    sameSite: 'strict',
+    path: '/',
+    maxAge: Math.max(expiresAt.getTime() - Date.now(), 0),
+  });
+}
+
+function clearRefreshCookie(res) {
+  res.clearCookie(refreshCookieName(), {
+    path: '/',
+    httpOnly: true,
+    secure: env.nodeEnv === 'production',
+    sameSite: 'strict',
   });
 }
 
@@ -334,12 +359,11 @@ function registrationConflict(error) {
 
 async function issueSession(user, req, res) {
   const sessionId = await crearSesion(user, req);
+  await refreshTokens.revokeUserRefreshTokens(user.id);
+  const accessToken = signAccessToken(user);
+  const refresh = await refreshTokens.createRefreshToken(user.id);
   setSessionCookie(res, sessionId);
-  const accessToken = jwt.sign(
-    { id: user.id, organizacion_id: user.organizacion_id, rol: user.rol },
-    env.jwtSecret,
-    { expiresIn: '15m', algorithm: 'HS256' }
-  );
+  setRefreshCookie(res, refresh.token, refresh.expiresAt);
   const authenticatedUser = publicUser(user);
   return { token: accessToken, user: authenticatedUser, usuario: authenticatedUser };
 }
@@ -594,6 +618,10 @@ router.post('/reset-password', validate(resetPasswordSchema), async (req, res) =
       'UPDATE public.sesiones_activas SET activa = false WHERE usuario_id = $1 AND activa = true',
       [rows[0].usuario_id]
     );
+    await client.query(
+      'UPDATE public.refresh_tokens SET revoked = true WHERE user_id = $1 AND revoked = false',
+      [rows[0].usuario_id]
+    );
     await client.query('COMMIT');
 
     return res.json({ ok: true });
@@ -629,24 +657,33 @@ router.post('/login', verifyTurnstile, validate(loginSchema), async (req, res) =
     return res.status(401).json({ mensaje: 'Correo o contraseña incorrectos.' });
   }
 
-  // Crear sesión opaca y emitir cookie HttpOnly
-  const sessionId = await crearSesion(user, req);
-  setSessionCookie(res, sessionId);
+  return res.json(await issueSession(user, req, res));
+});
 
-  // Access token JWT de corta duración para fallback/transición (opcional, en body)
-  const accessToken = jwt.sign(
-    { id: user.id, organizacion_id: user.organizacion_id, rol: user.rol },
-    env.jwtSecret,
-    { expiresIn: '15m', algorithm: 'HS256' }
-  );
+router.post('/refresh', async (req, res, next) => {
+  const token = req.cookies && req.cookies[refreshCookieName()];
+  if (!token) {
+    clearRefreshCookie(res);
+    return res.status(401).json({ mensaje: 'No hay un refresh token válido.' });
+  }
 
-  const authenticatedUser = publicUser(user);
+  try {
+    const result = await refreshTokens.rotateRefreshToken(token);
+    if (result.status !== 'rotated') {
+      clearRefreshCookie(res);
+      return res.status(401).json({ mensaje: 'El refresh token es inválido, expiró o fue revocado.' });
+    }
 
-  return res.json({
-    token: accessToken,
-    user: authenticatedUser,
-    usuario: authenticatedUser,
-  });
+    setRefreshCookie(res, result.refreshToken, result.refreshExpiresAt);
+    const authenticatedUser = publicUser(result.user);
+    return res.json({
+      token: result.accessToken,
+      user: authenticatedUser,
+      usuario: authenticatedUser,
+    });
+  } catch (error) {
+    return next(error);
+  }
 });
 
 router.post('/logout', verifyJWT, async (req, res) => {
@@ -654,11 +691,14 @@ router.post('/logout', verifyJWT, async (req, res) => {
   if (req.sessionId) {
     await invalidarSesion(req.sessionId);
   }
+  const refreshToken = req.cookies && req.cookies[refreshCookieName()];
+  await refreshTokens.revokeRefreshToken(refreshToken);
   clearSessionCookie(res);
+  clearRefreshCookie(res);
   return res.json({ mensaje: 'Sesión cerrada correctamente.' });
 });
 
-router.get('/me', verifyJWT, async (req, res) => {
+router.get('/me', verifyJWT, auth.authIfBearerPresent, async (req, res) => {
   const { rows } = await db.query(
     `SELECT u.id, u.organizacion_id, u.email, u.auth_user_id, u.nombre_completo,
             o.nombre AS organizacion_nombre, o.identificacion_legal, r.codigo AS rol,
@@ -801,6 +841,18 @@ router.post('/profile/password', verifyJWT, validate(profilePasswordSchema), asy
        WHERE usuario_id = $1 AND activa = true
          AND ($2::uuid IS NULL OR id <> $2::uuid)`,
       [req.usuario.id, req.sessionId || null]
+    );
+    await client.query(
+      `UPDATE public.refresh_tokens
+       SET revoked = true
+       WHERE user_id = $1 AND revoked = false
+         AND ($2::text IS NULL OR token_hash <> $2::text)`,
+      [
+        req.usuario.id,
+        req.cookies && req.cookies[refreshCookieName()]
+          ? hashToken(req.cookies[refreshCookieName()])
+          : null,
+      ]
     );
     await client.query('COMMIT');
   } catch (error) {

@@ -92,7 +92,28 @@ Inicia sesión y devuelve un token JWT.
 ```bash
 curl -X POST http://localhost:3000/api/v1/auth/login \
   -H "Content-Type: application/json" \
+  -c cookies.txt \
   -d '{"email":"usuario@empresa.com","password":"contraseñaSegura123"}'
+```
+
+### `POST /auth/refresh`
+
+Rota el refresh token guardado en la cookie HttpOnly y devuelve un nuevo access token. La cookie anterior queda revocada; su reutilización revoca toda la familia.
+
+```bash
+curl -X POST http://localhost:3000/api/v1/auth/refresh \
+  -b cookies.txt -c cookies.txt
+```
+
+Envía el access token devuelto por login o refresh como `Authorization: Bearer <token>` a `GET /auth/me`. Para cerrar sesión, llama `POST /auth/logout` con ese header y la cookie jar:
+
+```bash
+curl http://localhost:3000/api/v1/auth/me \
+  -H "Authorization: Bearer <access-token>"
+
+curl -X POST http://localhost:3000/api/v1/auth/logout \
+  -H "Authorization: Bearer <access-token>" \
+  -b cookies.txt -c cookies.txt
 ```
 
 ---

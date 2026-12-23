@@ -5,7 +5,7 @@ jest.mock('../../../src/config/db', () => ({
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
 
-process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret';
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-mcp-jwt-secret-for-unit-tests';
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgresql://test:test@127.0.0.1:5432/test';
 
 const app = require('../../../src/server');

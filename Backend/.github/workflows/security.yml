@@ -71,7 +71,8 @@ jobs:
       - run: npm test
         env:
           DATABASE_URL: postgresql://test:test@localhost:5432/test
-          JWT_SECRET: test-jwt-secret-for-ci-only
+          JWT_SECRET: test-access-jwt-secret-for-ci-only-32bytes
+          JWT_REFRESH_SECRET: test-refresh-jwt-secret-for-ci-only-32bytes
       - run: npm run audit
       - run: npm run sbom
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
